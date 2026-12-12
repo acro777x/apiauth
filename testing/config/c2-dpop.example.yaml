@@ -1,0 +1,10 @@
+# C2 DPoP — identical to C1 except DPOP_ENABLED=true and tokens bound via cnf.jkt.
+# [VERIFY] Keycloak DPoP support for the pinned version, else lab issuer (VERIFY.md #1).
+DPOP_ENABLED: "true"
+WS_MODE: "baseline"            # baseline | close-on-revoke | per-message-check
+JWT_ISSUER: "http://keycloak:8080/realms/lab"
+JWT_JWK_SET_URI: "http://keycloak:8080/realms/lab/protocol/openid-connect/certs"
+JWT_AUDIENCE: "api-auth"
+TOKEN_TTL_MINUTES: 30
+# DPoP proof acceptance window (seconds, incl. clock skew): server app.dpop.proof-window-seconds=300
+# htu convention: http(s)://host/path (DECISIONS ⑦) — client and server must agree.

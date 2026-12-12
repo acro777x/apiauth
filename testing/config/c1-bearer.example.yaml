@@ -1,0 +1,9 @@
+# C1 bearer — copy to .env / set env vars; never commit real secrets.
+# Fairness rule: C1 and C2 differ ONLY in DPOP_ENABLED (and issuer binding mode). See DECISIONS.md.
+DPOP_ENABLED: "false"
+WS_MODE: "baseline"            # baseline | close-on-revoke | per-message-check
+JWT_ISSUER: "http://keycloak:8080/realms/lab"
+JWT_JWK_SET_URI: "http://keycloak:8080/realms/lab/protocol/openid-connect/certs"
+JWT_AUDIENCE: "api-auth"
+# Token TTL (must match issuer): 30 min for E3 (DECISIONS ④)
+TOKEN_TTL_MINUTES: 30

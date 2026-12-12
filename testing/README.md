@@ -1,0 +1,71 @@
+# api-auth — The Zombie Token lab
+
+Empirical study (blueprint: `../DPoP_WebSocket_Research_Execution_Blueprint.md`):
+**After a token is revoked, how long does an already-open WebSocket keep
+working — and does DPoP change that, vs bearer JWT?**
+
+Two *separate* questions (never conflate):
+1. **Stolen-token replay** — attacker has the token, no DPoP key. HTTP + new WS handshake. (E1/E2, RQ1)
+2. **Open-connection revocation** — socket authenticated *before* revocation keeps sending. (E3, RQ2 — primary)
+
+Success = **protected action completed** (data returned / message delivered to a
+second synthetic user), never just HTTP 200 / handshake accepted.
+
+## Layout
+```
+api auth/
+  app/          Spring Boot system-under-study (C1 bearer / C2 DPoP, raw WS, denylist)
+  client/       Python test clients + DPoP proof lib + experiment scripts + tests
+  scripts/      inspect_app.py (Phase-0 grep), analyze_results.py (Wilson etc.)
+  environment/  capture_env.py -> manifest.json (pinned versions, git hash)
+  config/       c1-bearer / c2-dpop example configs
+  docs/         SYSTEM_FACTS.md (Phase 0 sheet), LITERATURE_VERIFY.md
+  DECISIONS.md  the 10 refinements applied to the blueprint (read first)
+  VERIFY.md     5 make-or-break unknowns — must be verified before citing/running
+  docker-compose.yml   pinned images (never :latest)
+  data/raw/     raw CSVs (no secrets, ever)
+  reports/      run-notes.md
+```
+
+## Status (honest, 13 Dec 2026)
+- ✅ 9/9 Python tests pass (DPoP client, Wilson, Kaplan–Meier). `mvn package` **BUILD SUCCESS**
+  (portable Maven 3.9.9 + JDK 17; this machine has no system Maven/Docker).
+- ✅ **Live smoke run** (lab issuer `tools/lab_issuer.py` — smoke only, not the study issuer):
+  TC-01/02/06 PASS in C1 and C2 (TC-07 SKIP — needs a genuinely expired token);
+  E1 stolen bearer 5/5 vs C2 token-only 0/5; E6 proof-replay w/cache 0/3;
+  E4 delay ~0.03s C1 / ~0.01s C2 (tiny n); E3 baseline survival censored ≥~9s at a 10s cap in
+  both C1 and C2; close-on-revoke → 0.0s (socket closed). **Smoke ≠ paper data** — see `reports/run-notes.md`.
+  Smoke CSVs are gitignored. Bugs found+fixed by smoke: DER length in DPoP verify, `Bearer`/`DPoP`
+  scheme resolver, per-user DPoP keys, TC-02 distinct recipient identity.
+- ⛔ No study-scale results yet (100/30-trial runs, Keycloak decision VERIFY #1/#2, real-app
+  inspection VERIFY #3/#4 all pending). All blueprint numbers remain hypotheses.
+- No Spring Boot repo was present in `Downloads/` (no `pom.xml`/`build.gradle` to depth 3),
+  so `app/` is a fresh implementation of the blueprint design, not the team's original app.
+
+## Quick start (Python side — works without Docker/Maven)
+```powershell
+cd "api auth\client"
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pytest tests/ -v          # DPoP proof unit tests
+cd ..; python scripts\inspect_app.py <path-to-existing-app>   # VERIFY #3
+python environment\capture_env.py                              # Phase 1 manifest
+```
+
+## Quick start (server side — once Maven/Docker available)
+```powershell
+cd "api auth"
+docker compose up -d            # Keycloak + Redis + app (pinned tags)
+# or: cd app; mvn spring-boot:run   (needs Maven; then Keycloak via compose)
+python client\scripts\valid_controls.py --config bearer   # TC-01/02/06/07 FIRST
+```
+**Controls before attacks:** TC-01 valid HTTP, TC-02 valid WS, TC-06 forged,
+TC-07 expired must pass before any E1–E6 number means anything.
+
+## Non-negotiables
+- Synthetic users/data only, lab machine only, never expose cache-off profile.
+- Never log/store raw tokens, private keys, passwords.
+- Same TTL / revocation path / host / workload for C1 and C2 (fairness rule).
+- Report denominators + 95% Wilson CI; censored survival as `≥120s`, never exact.
+- Fallback gate **27 Dec**: if C2/DPoP not genuinely working by then, switch to
+  Fallback A (bearer-only paper: C1 + close-on-revoke + per-message check). See DECISIONS.md ⑩.

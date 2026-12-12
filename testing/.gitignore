@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# secrets — never commit (synthetic lab creds stay in env vars)
+.env
+*.pem
+*.key
+# Java build output
+app/target/
+# local run artifacts that contain run-specific data are tracked ONLY if reviewed:
+# data/raw/*.csv
+data/raw/smoke-*.csv

@@ -1,0 +1,16 @@
+{
+  "captured_at_utc": "2026-12-12T19:10:23.858545+00:00",
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "cpu_count": 12,
+  "ram_gb": 16.9,
+  "python": "3.14.3",
+  "java_version_output": "openjdk version \"17.0.17\" 2025-10-21",
+  "maven": null,
+  "docker": null,
+  "docker_compose": null,
+  "git_commit": "ff882e7bce03d9039a37fdb1e5ba6955e88d1a4b",
+  "clock_offset_note": "same-host lab: client/server share local clock; NTP sync to be confirmed per host (w32tm query on Windows)",
+  "time_sync_check": "Leap Indicator: 0(no warning)",
+  "notes": "Fill Spring Boot/Keycloak/Redis/Python package versions from pom.xml, compose pins, requirements.txt at run time. Never :latest."
+}

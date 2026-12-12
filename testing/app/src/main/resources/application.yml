@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-auth
+  # JWT validation is delegated to the resource-server (signature/iss/aud/exp/nbf, alg allowlist).
+  # Point these at Keycloak OR at the minimal lab issuer (VERIFY.md #1) before first run.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER:}
+          jwk-set-uri: ${JWT_JWK_SET_URI:}
+          audiences: ${JWT_AUDIENCE:api-auth}
+
+app:
+  token:
+    # DECISIONS (4): 30 min for E3 so survival is not a TTL artefact. MUST match issuer. Same in C1/C2.
+    ttl-minutes: 30
+  ws:
+    # DECISIONS (9): baseline | close-on-revoke | per-message-check
+    mode: ${WS_MODE:baseline}
+  dpop:
+    enabled: ${DPOP_ENABLED:false}          # C1=false (bearer), C2=true (require proof)
+    proof-window-seconds: 300               # iat acceptance window incl. clock skew
+    jti-cache-capacity: 100000
+    # DECISIONS (7): htu uses http(s) scheme of the Upgrade/HTTP request, query/fragment stripped.
+    htu-scheme: http
+
+logging:
+  level:
+    com.lab.apiauth: INFO

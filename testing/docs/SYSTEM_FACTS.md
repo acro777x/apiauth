@@ -1,0 +1,38 @@
+# System facts (Phase 0 sheet) — fill from the REAL repo before coding against it
+
+Run: `python scripts/inspect_app.py <app-dir>` then confirm by reading code.
+Do not code experiments before this sheet is filled. (Blueprint §6.1)
+
+## Found on this machine (12 Dec 2026, Ashish's Downloads)
+- Existing Spring Boot app repo: **NOT FOUND** in `Downloads/` (no `pom.xml`/`build.gradle` to depth 3).
+  → `app/` in this folder is a fresh scaffold of the blueprint design. If the team's real
+    app appears, replace/point to it and record commit below; the scaffold then becomes reference only.
+- Toolchain: Python 3.14.3 ✅ | Java Temurin 17.0.17 ✅ | git ✅ | Docker ❌ | Maven ❌ | gh CLI ❌
+- `environment/capture_env.py` → `environment/manifest.json` records the rest at run time.
+
+## To fill (from real app + Keycloak)
+| Item | Value | Verified how |
+|---|---|---|
+| App repo + commit hash | `[VERIFY]` | `git rev-parse HEAD` |
+| Spring Boot / Spring Security version | `[VERIFY]` (VERIFY #2) | pom/build file |
+| Keycloak version + DPoP support | `[VERIFY]` (VERIFY #1) | admin console / release notes |
+| Protected HTTP endpoint | `/api/protected` in scaffold — confirm real one | code + live TC-01 |
+| WS endpoint + protocol | scaffold: raw `/ws` — confirm raw vs STOMP (VERIFY #3) | inspect_app.py |
+| WS auth point | scaffold: handshake header (A) / ticket (B) — confirm real flow | code |
+| Identity bound to socket | scaffold: user + issuer + jti at handshake | code |
+| Per-message authorization? | scaffold baseline: NO (that's E3's measurement) | code + E3 |
+| Logout/revocation behaviour | scaffold: own denylist (DECISIONS ③) — test real logout (VERIFY #4) | logout→reuse test |
+| Token TTL / proof window | 30 min / 300 s in scaffold — must match issuer | issuer config |
+| Denylist store | in-memory scaffold; Redis profile optional | compose |
+| Recipient-delivery check | second synthetic user's socket confirms message_id | TC-02/E3 baseline |
+| Supervisor / deadline / owners | `[BLOCKER]` see VERIFY.md | written confirmation |
+
+## Authentication sequence (scaffold, Design A)
+```
+Victim --(token [+ DPoP proof in C2])--> POST/GET /api/protected     (filter: JWT valid? denylisted? DPoP ok?)
+Victim --(Upgrade GET /ws + headers)-->  WS handshake                (same filter chain; interceptor binds user/jti)
+Victim --(frames)-->                     /ws messages                (baseline: no recheck | per-message-check: denylist | close-on-revoke: closed at logout)
+Victim --POST /auth/logout-->            denylist[jti] (+ close sockets in TC-11 mode)
+Browser alt (Design B): POST /auth/ticket -> GET /ws?ticket=<single-use,30s>
+```
+Replace with the real app's sequence once inspected; paper Methods must match reality.
