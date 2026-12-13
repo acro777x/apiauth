@@ -16,3 +16,6 @@ adopted/upstream/
 
 # source chat export transcript: local evidence only, never commit
 docs/chat-transcript.txt
+
+adopted/system-c/app/target/
+adopted/system-d/app/target/

@@ -52,3 +52,29 @@ jobs:
       - name: Build adopted System B (compile + package)
         working-directory: testing/adopted/upstream
         run: ./mvnw -B package -DskipTests
+
+  system-c-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Build System C vendored gaofangyu app (compile + package)
+        working-directory: testing/adopted/system-c/app
+        run: mvn -B package -DskipTests
+
+  system-d-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build System D vendored buildswitharpit app (compile + package, JDK 21)
+        working-directory: testing/adopted/system-d/app
+        run: mvn -B package -Dmaven.test.skip=true

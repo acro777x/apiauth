@@ -35,6 +35,8 @@ apiauth/
     │                          protected HTTP, raw WS /ws, jti denylist, ticket endpoint
     ├── adopted/               System B (adopted PUBLIC app): callicoder STOMP demo @2b708dd
     │                          + our identical-semantics patch (fetch-pinned script, patch only)
+    ├── adopted/system-c/      System C: gaofangyu Java_chatroom @157c19e (raw WS, Boot 3.5.8/JDK17, MIT vendored + H2 + lab patch)
+    ├── adopted/system-d/      System D: buildswitharpit realtime-chat-app @41cac1a (STOMP, Boot 3.5.16/JDK21, MIT vendored + jti patch)
     ├── client/                Python DPoP client (jwcrypto), E1–E6 scripts, controls,
     │                          benchmark harness, pytest suite
     ├── scripts/               inspect_app.py (Phase-0 grep), analyze_results.py
@@ -42,7 +44,9 @@ apiauth/
     ├── tools/lab_issuer.py    minimal issuer for LOCAL SMOKE ONLY (not the study issuer)
     ├── environment/           capture_env.py → manifest.json (pinned-version record)
     ├── config/                c1-bearer / c2-dpop example configs (only DPOP_ENABLED differs)
-    ├── docs/                  SYSTEM_FACTS (Phase-0 sheet), LITERATURE_VERIFY log
+    ├── docs/                  LAB_MANUAL (every step/edit/test, §6 template for future steps),
+    │                          DIAGRAMS_AND_FINDINGS (Mermaid + observed findings + paper-writer map),
+    │                          SYSTEM_FACTS (Phase-0 sheet), LITERATURE_VERIFY log
     ├── docker-compose.yml     pinned Keycloak/Postgres/Redis/app (never :latest)
     ├── DECISIONS.md           the 10 blueprint refinements, implemented
     ├── VERIFY.md              5 make-or-break unknowns + literature + team blockers
@@ -72,10 +76,13 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
 
 ## Verified status (13 Dec 2026 — smoke, not paper results)
 - ✅ 9/9 pytest pass · Maven `BUILD SUCCESS` · CI runs both on push.
-- ✅ **Two systems replicate the gap**: System B (adopted public callicoder STOMP app + patch)
-  shows the same censored ≥8.9s baseline survival in C1/C2 and 0.0s with per-message-check
-  (smoke n=1 each). See `testing/adopted/`. Search inspected 9+ repos — no raw-WS candidate
-  passes all adoption gates; trade-offs documented in `testing/adopted/CANDIDATE_MATRIX.md`.
+- ✅ **Four systems replicate the gap** (smoke n=1–2 each, 10s cap): A internal raw-WS ·
+  B callicoder STOMP (≥8.9s, per-message 0.0s) · C gaofangyu raw-WS MIT (C1 ≥9.0s / C2 ≥8.978s
+  censored, close-on-revoke 0.0s) · D buildswitharpit STOMP MIT/JDK21 (≥8.999s censored,
+  per-message 0.0s; no DPoP arm on D). Search inspected 12+ repos in 3 rounds (2 subagents +
+  direct clones + Chrome/GitHub) — trade-offs in `testing/adopted/CANDIDATE_MATRIX.md`.
+  Every step/edit/test is logged in [`testing/docs/LAB_MANUAL.md`](testing/docs/LAB_MANUAL.md);
+  diagrams + observed findings + paper-writer map in `testing/docs/DIAGRAMS_AND_FINDINGS.md`.
 - ✅ Live **smoke** (tiny n, lab issuer): TC-01/02/06 pass in C1 and C2 (TC-07 SKIP —
   needs a genuinely expired token); stolen bearer token replayed 5/5 in C1, blocked 0/5 in C2;
   proof replay with `jti` cache blocked 0/3; HTTP revocation delay ~0.01–0.03 s;
@@ -93,5 +100,7 @@ Synthetic users and data only, lab machines only, never expose the service or th
 cache-off proof-replay profile publicly. Never commit tokens, private keys, passwords,
 or `.venv/` (see `testing/.gitignore`). Secrets come from environment variables only.
 
-## Team (per blueprint — ownership conflict to resolve, see VERIFY.md)
-Ashish · Rajnish Singh · Katyayani Jaiswal · Nishant
+## Team
+Ashish Kumar (JWT/C1 + measurements — confirmed by Ashish 13 Dec 2026; "Angel" in source
+chat/blueprint was an error in that material) · Rajnish Singh (DPoP) ·
+Katyayani Jaiswal (OAuth2/OIDC + Keycloak) · Nishant (attack scripts, session/cookie)

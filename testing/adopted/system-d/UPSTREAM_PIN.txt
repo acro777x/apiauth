@@ -1,0 +1,5 @@
+repo=https://github.com/buildswitharpit/realtime-chat-app
+commit=41cac1a91697107cfdd855c3e6aba8d0942e7479
+stack=Spring Boot 3.5.16, Java 21, STOMP rooms (DIRECT/GROUP), HS256 JWT at CONNECT + per-frame membership, H2 default, in-memory broker
+license=MIT (LICENSE vendored at adopted/system-d/LICENSE; upstream tests NOT vendored - build with -Dmaven.test.skip=true)
+note=Requires JDK 21 (CI uses setup-java 21). Upstream default JWT secret in application.yml MUST be overridden via APP_JWT_SECRET outside isolated lab.

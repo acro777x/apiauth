@@ -17,6 +17,9 @@ api auth/
   app/          System A (internal): Spring Boot raw-WS system-under-study (C1/C2, denylist)
   adopted/      System B (adopted public app): callicoder@2b708dd STOMP demo + our patch overlay
                 (upstream fetched pinned by script, not vendored — see adopted/README.md)
+  adopted/system-c/  System C: gaofangyu Java_chatroom @157c19e (raw WS, Boot 3.5.8, MIT vendored+H2+lab patch)
+  adopted/system-d/  System D: buildswitharpit realtime-chat-app @41cac1a (STOMP, Boot 3.5.16/JDK21, MIT vendored+jti denylist patch)
+  docs/LAB_MANUAL.md  step-by-step manual: EVERY step/edit/test documented (append new step same-session, template §6)
   client/       Python test clients + DPoP proof lib + experiment scripts + tests
   scripts/      inspect_app.py (Phase-0 grep), analyze_results.py (Wilson etc.)
   environment/  capture_env.py -> manifest.json (pinned versions, git hash)
@@ -42,6 +45,9 @@ api auth/
 - ✅ **System B adopted** (13 Dec): public callicoder STOMP demo @2b708dd + identical-semantics
   patch — baseline E3 censored ≥8.9s in C1 and C2, per-message-check 0.0s (smoke, n=1 each).
   Two systems now replicate the same zombie gap. See `adopted/` + `docs/ENVIRONMENT_EXPLAINED.md`.
+- ✅ **Systems C+D adopted & smoke-verified** (13 Dec): C gaofangyu raw-WS (MIT) C1 ≥9.0s /
+  C2 ≥8.978s censored, close 0.0s; D buildswitharpit STOMP (MIT, JDK21) baseline ≥8.999s
+  censored, per-message 0.0s. Four independent replications. Full step log: `docs/LAB_MANUAL.md`.
 - ⛔ No study-scale results yet (100/30-trial runs, Keycloak decision VERIFY #1/#2, real-app
   inspection VERIFY #3/#4 all pending). All blueprint numbers remain hypotheses.
 - No Spring Boot repo was present in `Downloads/` (no `pom.xml`/`build.gradle` to depth 3),

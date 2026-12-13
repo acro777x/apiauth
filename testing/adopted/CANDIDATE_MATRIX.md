@@ -29,13 +29,22 @@ to authenticated user, close-on-revoke = reject-at-next-SEND (no portable STOMP
 session-close API in this stack; protected-action survival is the metric).
 Smoke (13 Dec, lab issuer, n=1 each): B-baseline C1 ≥8.95s censored @10s cap,
 B-baseline C2 (DPoP) ≥8.98s censored, B per-message-check 0.0s — same pattern as A.
-Subagent raw-WS search (completed after adoption, inspected via raw files, not
-locally run): **rsatrio/WebRTC-Signaling-Server** (raw TextWebSocketHandler, MIT,
-no broker — but WebRTC signaling payloads, no chat client, sessionMap leak bugs,
-2022/Java8) and **SihenZhang/spring-boot-websocket-chat** (JSR-356 broadcast, MIT,
-Boot 2.4, 2021, no auth) pass R1–R4 on paper; **yuting1234567/my-online-chat**
-(Boot 3.5.6/Java17, raw handler + JWT handshake interceptor, private+broadcast)
-is technically strongest but has **no license + requires MySQL**. None beats the
-verified-runnable callicoder for the Dec-31 schedule. Future **System C** (TC-09
-replication only, stretch): rsatrio (raw-WS diversity) — adopt only if time after
-E1–E4 study runs; yuting only if license/MySQL constraints are waived by supervisor.
+Round 2 (13 Dec, Chrome/GitHub + clones + 3 subagents — see LAB_MANUAL Steps 21–25):
+- **rsatrio/WebRTC-Signaling-Server** (raw, MIT): built + A→B signaling relay PASS
+  locally, then **REJECTED on semantics** — chat is P2P WebRTC data-channel; closing
+  the signaling socket does not revoke chat. Not a chat test-bed.
+- **SihenZhang/spring-boot-websocket-chat** (JSR-356, MIT): **REJECTED** — does not
+  build on JDK17 today (webjars tailwindcss version-range conflict; removing webjars
+  still failed compile in temp copy), broadcast-only, anonymous identity.
+- **JayaramachandranAugustin/ChatApplication + MatthewVita/spring-boot-private-chat**
+  (cloned): both STOMP, Java 8, Boot 2.6/2.0, no license. Reject.
+- **gaofangyu98-spec/Java_chatroom @157c19e** (raw TextWebSocketHandler, private+group,
+  Boot 3.5.8/Java17, **MIT**): **ADOPTED as System C** — MySQL→H2 swap + lab patch,
+  smoke: C1 ≥9.0s / C2 ≥8.978s censored @10s, close-on-revoke 0.0s. Vendored (MIT).
+- **buildswitharpit/realtime-chat-app @41cac1a** (STOMP rooms, CONNECT JWT + membership,
+  H2 default, Boot 3.5.16/**Java 21**, **MIT**, upstream 45 tests pass per subagent):
+  **ADOPTED as System D** — jti denylist patch, smoke: baseline ≥8.999s censored,
+  per-message-check 0.0s. Vendored (MIT), DPoP arm not run on D (documented).
+- **yuting1234567/my-online-chat** stays license-gated reference only (no LICENSE + MySQL;
+  gaofangyu covers the same modern-raw niche legally). Subagent modern-STOMP search
+  was still running at packaging time; its result, if it beats System D, is a future swap candidate.

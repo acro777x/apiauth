@@ -90,6 +90,14 @@ Decide **at the gate**, not 30 Dec. Owner + date recorded in `reports/run-notes.
   the source chat/blueprint was the other AI's hallucination; removed from our docs.
   Deadline: **31 Dec 2026 full-paper submission** (confirmed by Ashish).
 
+## ⑫ Four systems portfolio (13 Dec 2026)
+- **A internal** raw WS (full E1–E6 grid) · **B callicoder** STOMP old (replication) ·
+  **C gaofangyu** raw WS modern MIT (replication, H2) · **D buildswitharpit** STOMP modern
+  MIT/JDK21 (replication, Bearer-only — no DPoP arm, documented).
+- Study allocation: A = 100/100/30/30 trials; B/C/D = TC-09/E3 replication (~5 runs smoke-scale
+  evidence already n=1 each; study replication 30 runs @120s only if time permits — state scope honestly).
+- Every step from now on is appended to `docs/LAB_MANUAL.md` in the same session (Step template §6 there).
+
 ---
 ### Also applied
 - DPoP server checks (all mandatory): `typ=dpop+jwt`, alg allowlist (ES256),

@@ -1,0 +1,4 @@
+repo=https://github.com/gaofangyu98-spec/Java_chatroom
+commit=157c19e8cf2d6b36afc9b8cfdd0e16211b842d8e
+stack=Spring Boot 3.5.8, Java 17, raw TextWebSocketHandler (/WebSocketMessage), MyBatis, HttpSession auth upstream
+license=MIT (LICENSE file vendored at adopted/system-c/LICENSE; upstream code modified per ATTRIBUTION.md)

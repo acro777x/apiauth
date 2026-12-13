@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:chatdb;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  jackson:
+    time-zone: GMT+8
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+logging:
+  pattern:
+    console: "[%-5level] - %msg%n"
+
+server:
+  port: 8083
+
+# LAB PATCH (System C): JWT issuer via env; modes mirror Systems A/B.
+app:
+  jwt:
+    issuer-uri: ${JWT_ISSUER:}
+  ws:
+    mode: ${WS_MODE:baseline}
+  dpop:
+    enabled: ${DPOP_ENABLED:false}
+    proof-window-seconds: 300
