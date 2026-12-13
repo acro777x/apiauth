@@ -76,6 +76,10 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
 
 ## Verified status (13 Dec 2026 — smoke, not paper results)
 - ✅ 9/9 pytest pass · Maven `BUILD SUCCESS` · CI runs both on push.
+- ✅ **Docker + system Maven installed; compose stack works**: Keycloak realm `lab`
+  (`testing/scripts/setup_keycloak.py`) + System A container — controls ALL PASS via Docker
+  (TC-07 still SKIP), E1 smoke 5/5. See LAB_MANUAL Steps 28–29. Containers left running
+  for inspection: app :8080, Keycloak :8081, Postgres :5432.
 - ✅ **Four systems replicate the gap** (smoke n=1–2 each, 10s cap): A internal raw-WS ·
   B callicoder STOMP (≥8.9s, per-message 0.0s) · C gaofangyu raw-WS MIT (C1 ≥9.0s / C2 ≥8.978s
   censored, close-on-revoke 0.0s) · D buildswitharpit STOMP MIT/JDK21 (≥8.999s censored,

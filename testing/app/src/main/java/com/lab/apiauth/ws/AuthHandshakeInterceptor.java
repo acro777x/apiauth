@@ -51,7 +51,8 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a instanceof JwtAuthenticationToken jat) {
             Jwt jwt = jat.getToken();
-            attributes.put("user", jwt.getSubject());
+            String pu = jwt.getClaimAsString("preferred_username");
+            attributes.put("user", pu != null ? pu : jwt.getSubject());
             attributes.put("issuer", jwt.getIssuer().toString());
             attributes.put("jti", jwt.getId());
             return true;

@@ -44,6 +44,11 @@ Maven compiles Java code and downloads its libraries (Spring etc.) from the inte
 on first build. Your laptop had no Maven, so I downloaded the official zip to
 `%TEMP%\opencode\apache-maven-3.9.9` and ran `mvn.cmd` from there. No admin rights,
 no system change. Alternative for you: install Maven or Docker once, properly.
+**Update 13 Dec 2026: Maven is now properly installed** — Apache Maven 3.9.11 at
+`%LOCALAPPDATA%\Programs\apache-maven-3.9.11`, its `bin` added to your USER PATH
+(GitHub release URL 404'd; official archive.apache.org zip used). Open a NEW terminal
+and `mvn -version` should work (already-open terminals/this agent shell keep the old
+PATH). Docker Desktop install attempted same day via winget (see LAB_MANUAL Step 28).
 ```
 & "C:\Users\ashis\AppData\Local\Temp\opencode\apache-maven-3.9.9\bin\mvn.cmd" -B package -DskipTests
 # result: app/target/api-auth-0.1.0-SNAPSHOT.jar  ("BUILD SUCCESS" = the building compiled)
@@ -83,7 +88,10 @@ both configs, close-on-revoke mitigation → 0.0s. Three real bugs were found+fi
 
 ## 4. What is NOT set up yet (honest list)
 - Real **Keycloak** (only the smoke issuer ran) — VERIFY #1 decides if its version can do DPoP.
-- **Docker** Compose stack (file written, never run here — no Docker on this laptop).
+- **Docker** — now installed and verified (13 Dec 2026, LAB_MANUAL Steps 28–29): Docker Desktop
+  4.102.0 via winget, CLI 29.10.1 + Compose v5.8.1, daemon + hello-world PASS, and the compose
+  stack (Postgres + Keycloak realm `lab` via `scripts/setup_keycloak.py` + System A app) ran
+  with controls ALL PASS. Containers were left running (app :8080, Keycloak :8081).
 - **Redis** denylist (in-memory used; fine for 1 replica).
 - GitHub CI was configured and triggered on push (run #1 in progress at last check).
 - Study-scale runs (100/30 trials, 120s cap) — smoke used ≤5 trials, 10s cap.

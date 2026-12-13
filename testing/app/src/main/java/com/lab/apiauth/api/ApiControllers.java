@@ -34,12 +34,18 @@ public class ApiControllers {
         throw new IllegalStateException("no validated Jwt in security context");
     }
 
+    /** OIDC identity: preferred_username when present (Keycloak sub is a UUID), else subject (lab issuer). */
+    static String userName(Jwt jwt) {
+        String pu = jwt.getClaimAsString("preferred_username");
+        return pu != null ? pu : jwt.getSubject();
+    }
+
     /** TC-01 / E1 protected action: return synthetic protected data. Attack success = attacker obtains this. */
     @GetMapping("/api/protected")
     public Map<String, Object> protectedData(Authentication authentication) {
         Jwt jwt = jwt(authentication);
         return Map.of(
-            "user", jwt.getSubject(),
+            "user", userName(jwt),
             "data", "SYNTHETIC-PROTECTED-DATA",
             "jti", jwt.getId() == null ? "" : jwt.getId());
     }
@@ -57,7 +63,7 @@ public class ApiControllers {
         denylist.revoke(jwt.getIssuer().toString(), jwt.getId(), jwt.getExpiresAt(), "logout");
         int closed = 0;
         if ("close-on-revoke".equals(wsMode)) {
-            closed = sockets.closeByUser(jwt.getSubject(), "token_revoked");
+            closed = sockets.closeByUser(userName(jwt), "token_revoked");
         }
         return Map.of(
             "revoked_jti", jwt.getId() == null ? "" : jwt.getId(),

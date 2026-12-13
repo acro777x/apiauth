@@ -1066,6 +1066,90 @@ number means anything (README.md). TC-07 is still outstanding — see Section 7.
   satisfying the standing rule: every future step (even a single edit) gets its own entry
   in §2 in the same session, using the §6 template, before work is reported done.
 
+### Step 28 — 2026-12-13 — Install system Maven + Docker Desktop (both former blockers removed)
+
+- **What was done (plain words):** Ashish said: install Docker and Maven properly if not
+  installed (GitHub/git available); they were the two environment blockers (portable
+  copies in Temp until now). Installed **Apache Maven 3.9.11** as a proper user-level
+  install and **Docker Desktop 4.102.0** via winget, then verified both CLIs, the Docker
+  daemon, and a hello-world container.
+- **Exact files created/edited:** No repo code changed by the installers themselves.
+  Install locations (machine state, not repo files): Maven at
+  `%LOCALAPPDATA%\Programs\apache-maven-3.9.11` (+ `bin` added to USER PATH registry);
+  Docker Desktop via winget (CLI at `C:\Program Files\Docker\Docker\resources\bin\docker.exe`,
+  on machine PATH). Docs updated by this step: `docs\ENVIRONMENT_EXPLAINED.md` (Maven
+  installed note + Docker bullet), `reports\run-notes.md` (row below), this entry.
+- **Command / test + result:**
+  - Maven: GitHub release URL `github.com/apache/maven/releases/.../3.9.11-bin.zip` →
+    **404**; fallback `archive.apache.org/dist/maven/maven-3/3.9.11/...zip` → extracted OK.
+    USER PATH updated (registry-verified `maven bin present = True`); `mvn -version` →
+    **Apache Maven 3.9.11**, Java 17.0.17. Already-open shells keep the old PATH — a NEW
+    terminal (or restarting the agent shell) is required; agent shells prepend the
+    registry PATH explicitly (recorded here so future steps do not rediscover this).
+  - Docker: `winget install --id Docker.DockerDesktop -e --silent ...` → initially no
+    window (silent download phase, ~600 MB); completed: **Docker Desktop 4.102.0,
+    installer hash verified, winget exit 0**. `docker --version` → **29.10.1**;
+    `docker compose version` → **v5.8.1**; daemon started and answered
+    (`docker info` server 29.10.1); `docker run --rm hello-world` → **PASS**.
+- **Bug found & fix:** (1) Maven GitHub asset URL 404 → official Apache archive fallback
+  (same version). (2) Agent/new shells not seeing new PATH entries → read USER+Machine
+  PATH from registry and prepend per shell command (documented above). (3) Docker silent
+  winget shows no window during download — not a failure; completion notification +
+  CLI verification is the evidence, never the absence of a window.
+- **Why it matters:** Steps 29+ can use plain `mvn` and `docker compose` like any lab
+  machine — no portable-Temp workarounds. The two blockers named in Step 18/§5 are closed.
+
+### Step 29 — 2026-12-13 — Docker stack actually working: Keycloak realm + System A container + controls PASS
+
+- **What was done (plain words):** Brought the real Docker stack up end-to-end (not just
+  CLIs): fixed issuer addressing in compose, started Postgres+Keycloak, created the lab
+  realm/client/users with a new reproducible setup script, built+started the System A app
+  container, hit and fixed four integration bugs (below), then ran the Bucket-A controls
+  against the Docker stack — **ALL PASS** — plus a 5-trial E1 smoke and a system-Maven build.
+- **Exact files created/edited:**
+  - `docker-compose.yml` — Keycloak `KC_HOSTNAME=${KC_HOSTNAME:-http://host.docker.internal:8081}`;
+    app `JWT_ISSUER`/`JWT_JWK_SET_URI` defaults changed `keycloak:8080` → `host.docker.internal:8081`
+    (so host-side Python clients and the app container see the SAME issuer string in tokens)
+  - `scripts\setup_keycloak.py` (**new**, idempotent): admin token → realm `lab` → confidential
+    client `api-auth` (direct grants on) → client audience mapper + `lab-aud` default client
+    scope with hard-coded `aud=api-auth` claim mapper → users `victim`/`recipient` with
+    required-actions cleared, password reset, first/last names set → smoke token print (iss/aud/sub only)
+  - `app\...\api\ApiControllers.java` — `userName(jwt)`: `preferred_username` if present else
+    `subject`; used for protected response + close-on-revoke target
+  - `app\...\ws\AuthHandshakeInterceptor.java` — same preferred_username binding for socket user
+  - `docs\ENVIRONMENT_EXPLAINED.md`, `reports\run-notes.md`, this entry (docs)
+- **Command / test + result:**
+  - `docker compose config -q` → **exit 0**; `up -d postgres keycloak` → containers created/started;
+    Keycloak discovery `GET :8081/realms/master/.well-known/openid-configuration` → **200**
+  - `setup_keycloak.py` → realm/client/mapper/users **201 created**; token smoke (final run):
+    `iss=http://host.docker.internal:8081/realms/lab`, `aud=['api-auth','account']` (see bugs)
+  - `docker compose up -d --build app` → image `apiauth-app` built, container started;
+    `GET :8080/actuator/health` → **200**
+  - `valid_controls.py --config bearer` (Keycloak tokens, host clients) → first run TC-02 FAIL
+    (sub=UUID bug below); after fix + rebuild: **TC-01 PASS, TC-02 PASS, TC-06 PASS, TC-07 SKIP**
+    (needs genuinely expired token; see §7), RESULT ALL PASS (exit 0)
+  - E1 smoke via Docker stack (`replay_http.py --trials 5`): **5/5 succeeded**
+    (Wilson 95% CI 56.6%–100%, `data\raw\smoke-docker-e1.csv`, gitignored)
+  - System Maven build: `mvn -B package -DskipTests` in `app\` → **exit 0** (installed Maven, Step 28)
+  - Final state left running for Ashish to inspect in Docker Desktop: `apiauth-app-1` :8080,
+    `apiauth-keycloak-1` :8081 (healthy), `apiauth-postgres-1` :5432. Realm/users live in the
+    Keycloak container layer — after `compose down` + recreate, re-run `scripts\setup_keycloak.py`.
+- **Bug found & fix (four, in order):**
+  1. Admin password default mismatch (script `dev-only` vs compose `admin-dev-only`) → 401;
+     script default aligned to compose.
+  2. KC 26 password grant → `400 Account is not fully set up` despite cleared required actions;
+     root cause (found via Chrome/Bing search this session): KC24+ user-profile requires
+     first/last name → script now sets `firstName`/`lastName` on the fix-up PUT.
+  3. `aud` stayed `account`: both `oidc-audience-mapper` attempts (clientId string, then client
+     UUID) did not add `api-auth` in KC 26.0.1 lab tests → fixed with default client scope
+     `lab-aud` + `oidc-hardcoded-claim` mapper (`aud=api-auth`) → `aud=['api-auth','account']`.
+  4. TC-02 FAIL via Keycloak: Keycloak `sub` is a UUID, so sockets bound to UUID never matched
+     `to="recipient"` → app now uses OIDC `preferred_username` (fallback `sub` for lab issuer).
+- **Why it matters:** The lab no longer depends on the smoke-only lab issuer for System A:
+  real Keycloak (pinned image in compose) issues tokens, the app container validates them,
+  and controls pass unchanged. VERIFY #1 narrows to *DPoP support in this Keycloak version*
+  (password-grant tokens above are Bearer; C2/DPoP on Keycloak is still to verify — §7).
+
 ---
 
 ## 3. Current state snapshot (as of 13 Dec 2026, after Step 24)
