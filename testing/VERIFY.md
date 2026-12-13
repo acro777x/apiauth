@@ -24,10 +24,12 @@ marked "earlier search" are **not** re-verified here.
   needs exact citation/DOI/status checked. Internet-Draft ≠ RFC.
 
 ## Team blockers (from blueprint §13/§21 — resolve in writing)
-1. Ownership conflict: blueprint assigns C1 to **Ashish** in one table and
-   **Angel+Nishant** later. Confirm who owns C1/measurements.
+1. ~~Ownership conflict (Ashish vs "Angel")~~ **RESOLVED (13 Dec 2026): the user's name is
+   Ashish Kumar. "Angel/Angel Tambi" in the source chat/blueprint line was the other AI's
+   mishearing/hallucination — user confirmed this directly.** Ashish owns JWT/C1 + measurements
+   (blueprint table). Still confirm the split in writing with the team/supervisor.
 2. Supervisor: currently "still searching" — blocker.
-3. Deadline 31 Dec 2026: confirmed verbally; get in writing.
+3. Deadline 31 Dec 2026 (full paper): **confirmed by Ashish, 13 Dec 2026.** Get supervisor/team in writing.
 4. Schedule conflict: blueprint starts 12–13 Dec, exams 3–24 Dec. Light work
    (inspection, install, script skeletons) during exams; heavy runs 25–31 Dec —
    or explicit team agreement otherwise.

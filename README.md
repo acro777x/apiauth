@@ -31,8 +31,10 @@ apiauth/
 ├── .github/workflows/ci.yml   <- Python tests + Maven build on every push
 ├── Nishant/, rajnish singh/, Katyayani /Papers/   <- literature corpus (unchanged)
 └── testing/                   <- THE LAB (all code below)
-    ├── app/                   Spring Boot system-under-study: C1 bearer / C2 DPoP,
+    ├── app/                   System A (internal): Spring Boot C1 bearer / C2 DPoP,
     │                          protected HTTP, raw WS /ws, jti denylist, ticket endpoint
+    ├── adopted/               System B (adopted PUBLIC app): callicoder STOMP demo @2b708dd
+    │                          + our identical-semantics patch (fetch-pinned script, patch only)
     ├── client/                Python DPoP client (jwcrypto), E1–E6 scripts, controls,
     │                          benchmark harness, pytest suite
     ├── scripts/               inspect_app.py (Phase-0 grep), analyze_results.py
@@ -70,6 +72,10 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
 
 ## Verified status (13 Dec 2026 — smoke, not paper results)
 - ✅ 9/9 pytest pass · Maven `BUILD SUCCESS` · CI runs both on push.
+- ✅ **Two systems replicate the gap**: System B (adopted public callicoder STOMP app + patch)
+  shows the same censored ≥8.9s baseline survival in C1/C2 and 0.0s with per-message-check
+  (smoke n=1 each). See `testing/adopted/`. Search inspected 9+ repos — no raw-WS candidate
+  passes all adoption gates; trade-offs documented in `testing/adopted/CANDIDATE_MATRIX.md`.
 - ✅ Live **smoke** (tiny n, lab issuer): TC-01/02/06 pass in C1 and C2 (TC-07 SKIP —
   needs a genuinely expired token); stolen bearer token replayed 5/5 in C1, blocked 0/5 in C2;
   proof replay with `jti` cache blocked 0/3; HTTP revocation delay ~0.01–0.03 s;

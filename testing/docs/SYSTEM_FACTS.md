@@ -36,3 +36,10 @@ Victim --POST /auth/logout-->            denylist[jti] (+ close sockets in TC-11
 Browser alt (Design B): POST /auth/ticket -> GET /ws?ticket=<single-use,30s>
 ```
 Replace with the real app's sequence once inspected; paper Methods must match reality.
+
+## System B — adopted public app (verified 13 Dec 2026)
+- Repo: callicoder/spring-boot-websocket-chat-demo @2b708ddf1074192f5db056895cb1e3c055a546a9 (pinned)
+- Stack: Spring Boot 2.5.5, STOMP + SockJS upstream, simple in-memory broker, no DB
+- Endpoints after patch: raw STOMP /ws-raw (non-browser), upstream /ws (SockJS, browser UI not used in experiments), GET /api/protected, POST /auth/logout, GET /actuator/health
+- Auth points: HTTP upgrade (Bearer/DPoP + proof in C2) -> STOMP CONNECT (token validate + denylist) -> SEND (sender rewrite; per-message denylist in mitigated modes)
+- License: upstream NONE (fetch-don't-vendor; patch/ only in this repo). See adopted/README.md + CANDIDATE_MATRIX.md

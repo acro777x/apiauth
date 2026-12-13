@@ -33,3 +33,22 @@ jobs:
       - name: Build Spring Boot lab app (compile + package)
         working-directory: testing/app
         run: mvn -B package -DskipTests
+
+  adopted-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Fetch pinned upstream (callicoder @2b708dd) + apply lab patch
+        run: |
+          git clone -q https://github.com/callicoder/spring-boot-websocket-chat-demo.git testing/adopted/upstream
+          git -C testing/adopted/upstream checkout -q 2b708ddf1074192f5db056895cb1e3c055a546a9
+          cp testing/adopted/patch/pom.xml testing/adopted/upstream/pom.xml
+          cp -r testing/adopted/patch/src/. testing/adopted/upstream/src/
+      - name: Build adopted System B (compile + package)
+        working-directory: testing/adopted/upstream
+        run: ./mvnw -B package -DskipTests

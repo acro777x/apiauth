@@ -11,3 +11,8 @@ app/target/
 # local run artifacts that contain run-specific data are tracked ONLY if reviewed:
 # data/raw/*.csv
 data/raw/smoke-*.csv
+# adopted upstream checkout (fetched per-machine at pinned commit; upstream has no LICENSE -> not vendored)
+adopted/upstream/
+
+# source chat export transcript: local evidence only, never commit
+docs/chat-transcript.txt

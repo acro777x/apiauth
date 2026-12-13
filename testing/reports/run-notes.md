@@ -1,9 +1,11 @@
 # Run notes & decision log
 
 ## Blockers (resolve in writing — VERIFY.md)
-- [ ] Ownership: Ashish (blueprint table) vs Angel+Nishant (blueprint later text) for C1/measurements.
+- [x] Name/ownership identity: user is **Ashish Kumar** (confirmed 13 Dec 2026). "Angel" in the
+      source chat/blueprint was the other AI's error — removed from all our authored docs.
+      Ashish = JWT/C1 baseline + measurements. Team/supervisor written confirmation still pending.
 - [ ] Supervisor confirmed (blueprint: "still searching").
-- [ ] Deadline 31 Dec 2026 confirmed in writing.
+- [x] Deadline 31 Dec 2026 (full paper) — confirmed by Ashish 13 Dec 2026; supervisor/team in writing still pending.
 - [ ] Exam-period schedule agreed (light work 3–24 Dec; heavy execution 25–31 Dec, or explicit alternative).
 
 ## Gates
@@ -16,6 +18,7 @@
 |---|---|---|---|---|---|---|
 | 2026-12-12 | — | scaffold + client unit tests | 6 pytest | DPoP client lib tests pass; no server run yet | n/a | see environment/manifest.json |
 | 2026-12-13 | C1+C2 | **SMOKE ONLY** (lab issuer, tiny n — NOT paper data) | pytest 9/9; `mvn package` BUILD SUCCESS | Controls TC-01/02/06 PASS in C1 and C2 (TC-07 SKIP, needs expired token). E1 stolen bearer 5/5 succeeded; C2 token-only 0/5 blocked. E6 proof replay w/ cache 0/3. E4 delay ~0.03s C1 (n=3), ~0.01s C2 (n=2). E3 baseline: survival censored ≥~9s at 10s cap in BOTH C1 (n=2) and C2 (n=1); close-on-revoke: 0.0s, socket closed (n=1). Smoke CSVs gitignored (`data/raw/smoke-*.csv`). | 3 early C2 rows from DER-bug run excluded from summaries (valid-request 500s, fixed) | issuer=tools/lab_issuer.py (smoke only) |
+| 2026-12-13 | C1+C2 / System B (adopted STOMP) | **SMOKE ONLY** replication | upstream build + A→B STOMP delivery PASS; patched build SUCCESS | Adopted callicoder@2b708dd + patch: baseline E3 survival censored ≥8.95s C1 / ≥8.98s C2 @10s cap (n=1 each, 18/18 post-revoke delivered, sender rewritten OK); per-message-check 0.0s rejected (n=1). Candidate search: 9 repos cloned/inspected + 2 subagent searches — no raw-WS candidate passes R1–R8 (see adopted/CANDIDATE_MATRIX.md). | smoke CSVs gitignored | upstream fetched pinned, patch-only in repo |
 
 ## Definition of ready (before formal data collection)
 TC-01/02 pass in C1 **and** C2 (real auth path) · TC-06/07 reject · denylist rejects revoked token on new HTTP ·

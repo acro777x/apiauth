@@ -14,7 +14,9 @@ second synthetic user), never just HTTP 200 / handshake accepted.
 ## Layout
 ```
 api auth/
-  app/          Spring Boot system-under-study (C1 bearer / C2 DPoP, raw WS, denylist)
+  app/          System A (internal): Spring Boot raw-WS system-under-study (C1/C2, denylist)
+  adopted/      System B (adopted public app): callicoder@2b708dd STOMP demo + our patch overlay
+                (upstream fetched pinned by script, not vendored — see adopted/README.md)
   client/       Python test clients + DPoP proof lib + experiment scripts + tests
   scripts/      inspect_app.py (Phase-0 grep), analyze_results.py (Wilson etc.)
   environment/  capture_env.py -> manifest.json (pinned versions, git hash)
@@ -37,6 +39,9 @@ api auth/
   both C1 and C2; close-on-revoke → 0.0s (socket closed). **Smoke ≠ paper data** — see `reports/run-notes.md`.
   Smoke CSVs are gitignored. Bugs found+fixed by smoke: DER length in DPoP verify, `Bearer`/`DPoP`
   scheme resolver, per-user DPoP keys, TC-02 distinct recipient identity.
+- ✅ **System B adopted** (13 Dec): public callicoder STOMP demo @2b708dd + identical-semantics
+  patch — baseline E3 censored ≥8.9s in C1 and C2, per-message-check 0.0s (smoke, n=1 each).
+  Two systems now replicate the same zombie gap. See `adopted/` + `docs/ENVIRONMENT_EXPLAINED.md`.
 - ⛔ No study-scale results yet (100/30-trial runs, Keycloak decision VERIFY #1/#2, real-app
   inspection VERIFY #3/#4 all pending). All blueprint numbers remain hypotheses.
 - No Spring Boot repo was present in `Downloads/` (no `pom.xml`/`build.gradle` to depth 3),

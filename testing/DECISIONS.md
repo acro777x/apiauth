@@ -77,6 +77,19 @@ If C2 is not *genuinely* validating proofs (not just returning 200s) by 27 Dec:
 - **Fallback B:** systematic review (4 tracks) + C1 baseline case study.
 Decide **at the gate**, not 30 Dec. Owner + date recorded in `reports/run-notes.md`.
 
+## ⑪ Two systems (adopted 13 Dec 2026, Ashish decision)
+- **System A (internal):** our raw-WS `app/` — full E1–E6 grid.
+- **System B (adopted public):** `callicoder/spring-boot-websocket-chat-demo@2b708dd`
+  (STOMP) + our identical-semantics patch (fetch-pinned, patch-only in repo — upstream
+  has no LICENSE). See `adopted/README.md` + `adopted/CANDIDATE_MATRIX.md`.
+  This kills the "you built the bug you found" objection: TC-09/E3 replicates on B.
+- **STOMP adaptation (honest):** DPoP proof on HTTP upgrade (non-browser), identity +
+  denylist at CONNECT, sender rewritten to authenticated user, close-on-revoke =
+  reject-at-next-SEND. Raw-WS preference remains for System A.
+- Name note: user is **Ashish Kumar** (confirmed 13 Dec 2026). "Angel/Angel Tambi" in
+  the source chat/blueprint was the other AI's hallucination; removed from our docs.
+  Deadline: **31 Dec 2026 full-paper submission** (confirmed by Ashish).
+
 ---
 ### Also applied
 - DPoP server checks (all mandatory): `typ=dpop+jwt`, alg allowlist (ES256),

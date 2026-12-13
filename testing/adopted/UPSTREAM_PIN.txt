@@ -1,0 +1,4 @@
+repo=https://github.com/callicoder/spring-boot-websocket-chat-demo
+commit=2b708ddf1074192f5db056895cb1e3c055a546a9
+stack=Spring Boot 2.5.5, Java 11 source (builds on JDK 17), STOMP + SockJS upstream, simple in-memory broker
+license_note=Upstream repo has NO LICENSE file at the pinned commit. We therefore do NOT vendor/copy upstream code into this repo. fetch_upstream.ps1 clones it at the pinned commit for local lab use; only our own patch files (patch/) are committed here. Cite upstream as: callicoder/spring-boot-websocket-chat-demo @2b708dd.
