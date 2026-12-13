@@ -78,7 +78,7 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
 - ✅ 9/9 pytest pass · Maven `BUILD SUCCESS` · CI runs both on push.
 - ✅ **Docker + system Maven installed; compose stack works**: Keycloak realm `lab`
   (`testing/scripts/setup_keycloak.py`) + System A container — controls ALL PASS via Docker
-  (TC-07 still SKIP), E1 smoke 5/5. See LAB_MANUAL Steps 28–29. Containers left running
+  (TC-07 PASS via `tc07_expired_token.py`, Steps 30–31), E1 smoke 5/5. Containers left running
   for inspection: app :8080, Keycloak :8081, Postgres :5432.
 - ✅ **Four systems replicate the gap** (smoke n=1–2 each, 10s cap): A internal raw-WS ·
   B callicoder STOMP (≥8.9s, per-message 0.0s) · C gaofangyu raw-WS MIT (C1 ≥9.0s / C2 ≥8.978s
@@ -87,8 +87,8 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
   direct clones + Chrome/GitHub) — trade-offs in `testing/adopted/CANDIDATE_MATRIX.md`.
   Every step/edit/test is logged in [`testing/docs/LAB_MANUAL.md`](testing/docs/LAB_MANUAL.md);
   diagrams + observed findings + paper-writer map merged inside `testing/docs/LAB_MANUAL.md` §§8–10 (single manual, no separate doc).
-- ✅ Live **smoke** (tiny n, lab issuer): TC-01/02/06 pass in C1 and C2 (TC-07 SKIP —
-  needs a genuinely expired token); stolen bearer token replayed 5/5 in C1, blocked 0/5 in C2;
+- ✅ Live **smoke** (tiny n, lab issuer + Keycloak Docker stack): TC-01/02/06/07 pass in C1 and C2
+  (TC-07 past exp+60 s skew, Steps 30–31); stolen bearer token replayed 5/5 in C1, blocked 0/5 in C2 (E1+E2);
   proof replay with `jti` cache blocked 0/3; HTTP revocation delay ~0.01–0.03 s;
   E3 baseline survival censored ≥~9 s at a 10 s cap in **both** C1 and C2;
   close-on-revoke mitigation → 0.0 s. Smoke data is gitignored; details in

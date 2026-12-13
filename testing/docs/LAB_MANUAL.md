@@ -97,14 +97,16 @@ Source: `docs/CHAT_ANALYSIS.md` §3, `README.md`, `DECISIONS.md`.
 | TC-01 | Valid HTTP protected action (control, must pass first) | — | PASS in C1 and C2 (System A smoke) |
 | TC-02 | Valid WS, message delivered to a **distinct second user** (control) | — | PASS (after Step 11 fix) |
 | TC-06 | Forged token → rejected (401) (control) | — | PASS in C1 and C2 |
-| TC-07 | Expired token → rejected (401) (control) | — | **SKIP** — needs a genuinely expired token (Section 7) |
+| TC-07 | Expired token → rejected (401) (control) | — | **PASS C1+C2** (Steps 30–31, past exp+65 s incl. 60 s validator skew; `scripts/tc07_expired_token.py`) |
 | TC-11 | Close-on-revoke mitigation: logout closes sockets ⇒ survival ≈ 0 | — | DONE (smoke): 0.0 s on A, B (as per-message reject), C |
 | TC-12 | Per-message-check mitigation (App mode) | — | DONE (smoke) on B: 0.0 s |
 | TC-16 | Cookie-bypass check (stretch) | — | Not run |
 | Theories T1–T7 | Each maps to TCs with pass criteria (e.g. T3: survival > 0 in both configs; T4: HTTP ≈ 0 vs WS > 0 vs TC-11 ≈ 0) | — | Smoke consistent with T3/T4; study scale pending |
 
 **Controls before attacks:** TC-01, TC-02, TC-06, TC-07 must pass before any E1–E6
-number means anything (README.md). TC-07 is still outstanding — see Section 7.
+number means anything (README.md). All four now pass in C1 and C2 on System A
+(TC-07 via its dedicated script, Steps 30–31; note `valid_controls.py` still reports
+TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as evidence).
 
 ### 1.5 The four systems (preview; details in Section 4)
 
@@ -1300,18 +1302,42 @@ number means anything (README.md). TC-07 is still outstanding — see Section 7.
   the real Keycloak stack; E2 smoke exists both configs; durability probe measured;
   headline metric + periodic mode + fairness manifest ready for study scale (14–20 Dec plan).
 
+### Step 35 — 2026-12-13 — Findings updated in this manual (§8 F9–F11, stale TC-07 claims fixed; no new experiments)
+
+- **What was done (plain words):** Ashish asked whether findings were updated in the manual.
+  Audit found §8/§1.4/§3.1/§10 still carried pre-Step-30 stale claims (TC-07 SKIP/pending)
+  and lacked the new evidence (E2, KC DPoP flag, restart durability, periodic+count).
+  Updated all forward-looking sections in this manual (historical step entries untouched):
+  §1.4 TC-07 row + controls paragraph, §3.1 System A row, §8.1 table (+Docker/periodic rows)
+  and controls paragraph, F2 (E2/KC evidence), F4 (periodic evidence), new **F9** restart
+  durability, **F10** KC `dpop` flag + 60 s expiry skew, **F11** count headline metric,
+  §10 Methodology TC-07 wording. READMEs' TC-07 SKIP lines corrected likewise.
+- **Exact files created/edited:** `docs\LAB_MANUAL.md` (this step + §1.4/§3.1/§8/§10 edits,
+  §3 heading → after Step 35), `README.md` (testing status line), repo-root `README.md`
+  (smoke bullet TC-07 wording). No code changed in this step.
+- **Command / test + result:** Docs-only step. Verification: `grep TC-07` across the manual —
+  remaining SKIP/pending mentions are only inside historical Step 12/29 entries (correct at
+  their time) and the documented `valid_controls.py` env-skip nuance in §8.1. No new numbers
+  invented: every value traces to Steps 30–33 entries above.
+- **Bug found & fix:** Stale forward-looking claims (TC-07 SKIP in §1.4/§3.1/§8.1/§10 +
+  READMEs) contradicted Steps 30–31 PASS evidence → corrected in place (history preserved).
+  Root cause prevention: §3 snapshot + §8 must be re-checked whenever a step changes a
+  control status (recorded here as the check that caught it).
+- **Why it matters:** The paper writer now has one consistent source: §8 findings F1–F11
+  with current evidence, §10 map without stale warnings, and READMEs matching the manual.
+
 ---
 
-## 3. Current state snapshot (as of 13 Dec 2026, after Step 34)
+## 3. Current state snapshot (as of 13 Dec 2026, after Step 35)
 
 ### 3.1 Systems A–D
 
 | System | Stack | Status | Smoke evidence (all lab-issuer, tiny n — NOT paper data) | Proven vs pending |
 |---|---|---|---|---|
-| **A** (internal) | Spring Boot (JDK 17, portable Maven 3.9.9), raw WS `/ws`, own `jti` denylist, manual DPoP filter | BUILD SUCCESS; pushed (`f3aaf20`) | TC-01/02/06 PASS C1+C2 (TC-07 SKIP); E1 C1 5/5, C2 0/5; E6 0/3; E4 ~0.03 s C1 / ~0.01 s C2; E3 baseline censored ≥~9 s @10 s cap both configs (C1 n=2: 8.961/8.967; C2 n=1: 8.986); close-on-revoke 0.0 s (n=1) | Proven (smoke): C2 blocks RQ1, neither blocks RQ2, close-on-revoke works. Pending: study scale, TC-07, Keycloak |
+| **A** (internal) | Spring Boot (JDK 17, portable Maven 3.9.9), raw WS `/ws`, own `jti` denylist, manual DPoP filter | BUILD SUCCESS; pushed (`f3aaf20`) | TC-01/02/06 PASS C1+C2, TC-07 PASS C1+C2 (Steps 30–31, KC tokens); E1 C1 5/5, C2 0/5; E2 C1 5/5, C2 0/5 (Docker, Step 31); E6 0/3; E4 ~0.03 s C1 / ~0.01 s C2; E3 baseline censored ≥~9 s @10 s cap both configs (C1 n=2: 8.961/8.967; C2 n=1: 8.986), periodic-check last delivery 2.815 s count=7 (Step 33, local jar); close-on-revoke 0.0 s (n=1); restart probe: denylist lost (Step 32) | Proven (smoke): C2 blocks RQ1 (HTTP+WS), neither blocks RQ2, close-on-revoke works, KC26.0.1 DPoP-binds with KC_FEATURES=dpop. Pending: study scale only |
 | **B** (adopted) | callicoder @2b708dd, SB 2.5.5 STOMP+SockJS, JDK17 via javax port; patch-only in repo (no upstream LICENSE) | BUILD SUCCESS; pushed (`78c26f2`) | Baseline C1 ≥8.95 s censored (8.954, 18/18, sender rewritten); C2 ≥8.98 s censored (8.976, 18/18); per-message-check 0.0 s; n=1 each @10 s cap | Proven (smoke): independent replication of A. Pending: study scale (30×120 s) |
-| **C** (adopted) | gaofangyu @157c19e, SB 3.5.8 raw WS, MyBatis + H2 (MySQL mode), MIT (vendored in `adopted\system-c\`) | Acceptance PASS; BUILD SUCCESS; **local only, not yet pushed** | C1 baseline 9.0 s censored (18/18); close-on-revoke 0.0 s (0/18, sockets_closed=1); C2 8.978 s censored (18/18); n=1 each @10 s cap | Proven (smoke): raw-WS replication. Pending: push to GitHub, study scale |
-| **D** (adopted) | buildswitharpit @41cac1a, STOMP realtime chat, upstream HS256 JWT + lab `jti`/denylist/`POST /lab/logout`; JDK 21 build | BUILD SUCCESS (JDK 21); **smoke completed (Step 25)** | Baseline **≥8.999 s censored, n=1 @10 s cap** (10/10 baseline delivered); per-message-check **0.0 s, n=1** (first post-revoke SEND rejected). Bearer-only (no DPoP arm, documented limitation) | Proven (smoke): fourth independent replication. Pending: study-scale replication, then push (Step 26 packaging) |
+| **C** (adopted) | gaofangyu @157c19e, SB 3.5.8 raw WS, MyBatis + H2 (MySQL mode), MIT (vendored in `adopted\system-c\`) | Acceptance PASS; BUILD SUCCESS; vendored + pushed (`18d54c5`) | C1 baseline 9.0 s censored (18/18); close-on-revoke 0.0 s (0/18, sockets_closed=1); C2 8.978 s censored (18/18); n=1 each @10 s cap | Proven (smoke): raw-WS replication. Pending: study scale |
+| **D** (adopted) | buildswitharpit @41cac1a, STOMP realtime chat, upstream HS256 JWT + lab `jti`/denylist/`POST /lab/logout`; JDK 21 build | BUILD SUCCESS (JDK 21); smoke completed (Step 25); vendored + pushed (`18d54c5`) | Baseline **≥8.999 s censored, n=1 @10 s cap** (10/10 baseline delivered); per-message-check **0.0 s, n=1** (first post-revoke SEND rejected). Bearer-only (no DPoP arm, documented limitation) | Proven (smoke): fourth independent replication. Pending: study-scale replication |
 
 ### 3.2 Repo structure (`api auth\`)
 
@@ -1497,10 +1523,15 @@ when the cap stopped the run, so survival is "at least" (`≥`), never exact.
 | **C** gaofangyu raw WS @157c19e (Step 23) | C1 bearer | **≥9.0 s, censored, n=1** (18/18) | close-on-revoke **0.0 s**, n=1 (0/18, socket closed at logout) | not run on C | not run on C | not run on C |
 | **C** gaofangyu raw WS | C2 DPoP | **≥8.978 s, censored, n=1** (18/18) | — | — | — | — |
 | **D** buildswitharpit STOMP @41cac1a (Steps 24–25) | Bearer only (upstream HS256; **no DPoP arm**) | **≥8.999 s, censored, n=1** (10/10 baseline delivered) | per-message-check **0.0 s**, n=1 (first post-revoke SEND rejected, ERROR frame) | not run on D | not run on D | not run on D |
+| **A via Docker+Keycloak** (Steps 29–32) | C1 bearer + C2 DPoP (KC `KC_FEATURES=dpop`, `cnf` bound) | E3 not rerun on Docker (lab-issuer E3 above stands) | — | **E2: C1 5/5, C2 0/5**; E1 C1 5/5 (Docker) | TC-07 **PASS both** (past exp+65 s) | restart probe: denylist **lost** (replay 200 after restart) |
+| **A periodic-check** (Step 33, local jar) | C1 bearer, `WS_MODE=periodic-check`, 5 s | last delivery **2.815 s**, **count=7**, cap 10 s (runner label artifact; server log close 4401) | periodic close = the mitigation itself | — | — | — |
 
-Controls on System A (Steps 12–13): TC-01 valid HTTP PASS, TC-02 valid WS to a distinct
-second user PASS, TC-06 forged rejected PASS — in both C1 and C2. **TC-07 (expired
-token) is still SKIP** everywhere: a genuinely expired token has not been issued yet.
+Controls on System A (Steps 12–13, 29–31): TC-01 valid HTTP PASS, TC-02 valid WS to a distinct
+second user PASS, TC-06 forged rejected PASS — in both C1 and C2. **TC-07 (expired token)
+now PASS in both configs** (Steps 30–31, `scripts/tc07_expired_token.py`: 60 s TTL token,
+401 only after exp+65 s because Spring's default validator allows ~60 s skew past `exp`).
+Note: `valid_controls.py` still prints TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — the
+tc07 script is the evidence record, not that SKIP line.
 
 Upstream acceptance before patching: B = A→B STOMP delivery PASS (Step 20);
 C = register/login/duo-session/WS A→B PASS (`adopted/system-c/README.md`);
@@ -1536,6 +1567,9 @@ requests. It was never a re-check on messages inside an open connection.
   cache **0/3 blocked**, while A-C2 baseline E3 stayed **≥8.986 s censored**
   (Steps 13). B-C2 and C-C2 baselines also censored (≥8.976 s / ≥8.978 s, Steps 20/23),
   showing a valid C2 handshake does not create later re-checks. D has no DPoP arm (Step 25).
+  **Update (Steps 29–31):** on the Docker/Keycloak stack (KC `KC_FEATURES=dpop`, cnf-bound
+  tokens), E2 new-handshake replay (TC-04) was **C1 5/5 succeeded, C2 0/5** (n=5 each) —
+  the RQ1 split now covers HTTP *and* WS handshake on System A; legitimate C2 controls pass.
 - **Limits:** E1/E6 numbers are System A smoke only (n=5/n=3), lab issuer. B/C prove
   "C2 handshake accepted, socket still survives" — they do not add replay denominators.
 - **Paper-safe wording:** "On System A (smoke, lab issuer), token-only replay was
@@ -1562,6 +1596,9 @@ socket (A, C) or rejecting the next message/frame (B, D STOMP analogues).
   (Step 20; DECISIONS ⑪: reject-at-next-SEND + ERROR) · C close-on-revoke **0.0 s**
   (Step 23) · D per-message-check **0.0 s** (Step 25; reject-at-next-frame).
   Modes come from DECISIONS ⑨ (`baseline` / `close-on-revoke` / `per-message-check`).
+  **Update (Step 33):** added `periodic-check` (System A): re-check every 5 s per socket —
+  smoke last delivery **2.815 s** post-revoke, **7 messages delivered**, server close 4401
+  in log (runner stop-label missed it; fixed after, study rerun pending). Tunable middle point.
 - **Limits:** n=1 mitigated run per system; cost/latency of per-message checks was
   not measured at study scale (E5 stretch, not run). "0.0 s" means *no post-revoke
   delivery observed at 2 msg/s resolution* (±0.5 s), not a timed 0.000 s.
@@ -1624,6 +1661,47 @@ wrong thing (signaling-only semantics).
   but its chat path (WebRTC data channel) is outside socket revocation semantics,
   and one no longer builds on JDK 17 (webjars conflict); both were rejected before
   measurement (see CANDIDATE_MATRIX.md)."
+
+**F9 — Revocation does not survive an app restart (in-memory denylist).**
+After logout the token is rejected (401), but restarting the app clears the denylist
+and the *same* token works again (200) — revocation is process-local in this stack.
+- **Evidence:** Step 32 probe (Docker System A, KC C1 token): 200 → logout 200 → 401 →
+  `docker compose restart app` → replay **200** (`scripts/restart_durability_probe.py`).
+- **Limits:** Single-process in-memory denylist by design (single-replica study);
+  a Redis/persistent denylist was out of scope. Probe token deleted after phase 2.
+- **Paper-safe wording:** "In our single-replica implementation the denylist is
+  in-memory: a revoked token rejected before restart was accepted again after app
+  restart (probe, n=1), so revocation durability requires persistent/shared state
+  in production deployments."
+
+**F10 — Issuer/validator configuration decides DPoP binding and effective expiry.**
+Two configuration facts measurably changed outcomes: Keycloak 26.0.1 only binds
+`cnf.jkt` when the `dpop` feature is enabled, and Spring's default validator accepts
+tokens ~60 s past `exp` (clock skew).
+- **Evidence:** Step 31: KC without flag → `cnf=None`, legit C2 401; with
+  `KC_FEATURES=dpop` baked into compose → `cnf={'jkt': ...}`, TC-07 C2 PASS, controls
+  C2 ALL PASS. Step 30: TC-07 first run at exp+2 s still **200**, at exp+65 s **401**.
+- **Limits:** Pinned versions only (KC 26.0.1, Spring Boot 3.3.5 defaults); other
+  versions/defaults may differ — always record effective expiry per run (fairness manifest).
+- **Paper-safe wording:** "DPoP binding on Keycloak 26.0.1 required enabling the
+  `dpop` feature flag (without it issued tokens carried no cnf and legitimate DPoP
+  clients were rejected); effective token expiry in this stack is exp plus the
+  validator's ~60 s clock skew, which TC-07 was designed to exceed."
+
+**F11 — Headline metric upgrade: delivered-message COUNT (exact) beats censored time.**
+With a fixed 120 s window and 2 msg/s sender, baseline runs are expected to be mostly
+right-censored on *time*, but the *count* delivered after revocation is exact and
+comparable across systems/modes. Periodic-mode smoke shows the count moving (7 vs 18
+delivered in 10 s baseline smoke) before study scale exists.
+- **Evidence:** Step 33: count columns added to all four E3 runners (`lab_common.py`
+  schema), analyzer prints HEADLINE count median/IQR/range; periodic smoke count=7,
+  last delivery 2.815 s (n=1, local jar + lab issuer; runner stop-label bug fixed after).
+- **Limits:** Count depends on window length + rate — always state both (120 s, 2/s study).
+  Periodic evidence is n=1 smoke; the trade-off curve needs study runs (30/cell + E5-lite cost).
+- **Paper-safe wording:** "We report as headline the number of protected messages
+  delivered to a distinct recipient after revocation within a fixed 120 s window at
+  2 msg/s (exact, uncensored), with time-to-first-rejection and Kaplan–Meier survival
+  as secondary censored metrics."
 
 ---
 
@@ -1796,7 +1874,7 @@ flowchart LR
 | **Background** | `docs/LITERATURE_VERIFY.md` (RFC list = citable; everything else `[VERIFY]`), `VERIFY.md` #5, `DECISIONS.md` ⑦ (htu) | None | Nothing `[VERIFY]` may be cited (Lafarga "60%", Soni "8–9%", CVE-2026-41707, NDSS/SOSE/CSF…) until primary sources are read |
 | **Threat model** | `DECISIONS.md` ⑧ (E3 actor = revoked user's own socket), `README.md` (RQ1 vs RQ2, never conflate), `client/lab_common.py` (success rule) | Diagram 2 + Diagram 3 | State Design A (non-browser headers) honestly; browsers cannot set handshake headers (`DECISIONS.md` ①, Validity #1) |
 | **System** | `docs/SYSTEM_FACTS.md`, `DECISIONS.md` ②③④, `adopted/README.md` + `adopted/system-c/ATTRIBUTION.md` + `adopted/system-d/ATTRIBUTION.md` (patch lists), `app/src/main/java/com/lab/apiauth/**` (12 classes), `adopted/CANDIDATE_MATRIX.md` | Diagram 1 (architecture) + Diagram 5 (B/C/D modifications) | Pin commits everywhere: B `2b708dd…`, C `157c19e…`, D `41cac1a…` (`UPSTREAM_PIN.txt` files); B upstream has no LICENSE (fetch-don't-vendor) |
-| **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (TTL 30 min, 120 s cap, 2 msg/s = ±0.5 s, three modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 still pending** — no study claim until expired-token control passes; same TTL/host/workload C1 vs C2 |
+| **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (TTL 30 min, 120 s cap, 2 msg/s = ±0.5 s, three modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 PASS (Steps 30–31)** — still record per-run status in the fairness manifest (effective expiry = exp+~60s skew); same TTL/host/workload C1 vs C2 |
 | **Results** | Study CSVs (to be generated in `data/raw/`, currently only `smoke-*.csv` gitignored) via `scripts/analyze_results.py`; smoke values in §8.1 above for pilot paragraph only | **Kaplan–Meier survival curves** per system×config×mode from study E3 CSVs (`survival_seconds` + `censored` columns); **Wilson replay charts** (k/n + 95% CI) for E1/E2/E6 from study CSVs; E4 delay median/IQR | Smoke n=1 vs study 100/30 — never mix denominators; censored = `≥120s`, never exact; **lab issuer is smoke-only** (Keycloak = VERIFY #1); **D has no DPoP arm** (Bearer replication only, DECISIONS ⑫) |
 | **Discussion** | Findings F1–F8 above; `DECISIONS.md` ⑨ (mitigation trade-off), ⑩ (27 Dec gate / Fallback A), `adopted/CANDIDATE_MATRIX.md` (adoption limits, F8) | Diagram 4 (candidate funnel) | Mitigation cost (per-message latency) is unmeasured at scale — do not invent numbers; STOMP close-on-revoke is reject-at-next-SEND/frame analogue, state it |
 | **Limitations** | `VERIFY.md` (all 5 items until closed), `docs/ENVIRONMENT_EXPLAINED.md` §4 (in-memory denylist, lab issuer), `DECISIONS.md` ①②⑦ (Design A, raw-WS preference, htu decision), LAB_MANUAL Steps 24–25 (D: no DPoP arm, JDK 21, default-secret override note), Step 32 (denylist lost on restart) | None | List honestly: lab issuer vs Keycloak, single-replica in-memory denylist **lost on app restart (Step 32 probe: replay 200 after restart)**, non-browser Design A, D Bearer-only, B old Boot 2.5.5 stack, effective expiry = exp+~60s validator skew (Step 30) |

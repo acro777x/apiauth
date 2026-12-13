@@ -36,7 +36,7 @@ api auth/
 - ✅ 9/9 Python tests pass (DPoP client, Wilson, Kaplan–Meier). `mvn package` **BUILD SUCCESS**
   (portable Maven 3.9.9 + JDK 17; this machine has no system Maven/Docker).
 - ✅ **Live smoke run** (lab issuer `tools/lab_issuer.py` — smoke only, not the study issuer):
-  TC-01/02/06 PASS in C1 and C2 (TC-07 SKIP — needs a genuinely expired token);
+  TC-01/02/06 PASS in C1 and C2, TC-07 PASS via `scripts/tc07_expired_token.py` (past exp+60s skew);
   E1 stolen bearer 5/5 vs C2 token-only 0/5; E6 proof-replay w/cache 0/3;
   E4 delay ~0.03s C1 / ~0.01s C2 (tiny n); E3 baseline survival censored ≥~9s at a 10s cap in
   both C1 and C2; close-on-revoke → 0.0s (socket closed). **Smoke ≠ paper data** — see `reports/run-notes.md`.
