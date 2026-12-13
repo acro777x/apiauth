@@ -45,7 +45,7 @@ apiauth/
     ├── environment/           capture_env.py → manifest.json (pinned-version record)
     ├── config/                c1-bearer / c2-dpop example configs (only DPOP_ENABLED differs)
     ├── docs/                  LAB_MANUAL (every step/edit/test, §6 template for future steps),
-    │                          DIAGRAMS_AND_FINDINGS (Mermaid + observed findings + paper-writer map),
+    │                          §§8–10 inside LAB_MANUAL (observed findings F1–F8 + 6 Mermaid diagrams + paper-writer map),
     │                          SYSTEM_FACTS (Phase-0 sheet), LITERATURE_VERIFY log
     ├── docker-compose.yml     pinned Keycloak/Postgres/Redis/app (never :latest)
     ├── DECISIONS.md           the 10 blueprint refinements, implemented
@@ -82,7 +82,7 @@ Experiment order: controls → E1/E2 replay → E3 open-socket (120 s cap) → E
   per-message 0.0s; no DPoP arm on D). Search inspected 12+ repos in 3 rounds (2 subagents +
   direct clones + Chrome/GitHub) — trade-offs in `testing/adopted/CANDIDATE_MATRIX.md`.
   Every step/edit/test is logged in [`testing/docs/LAB_MANUAL.md`](testing/docs/LAB_MANUAL.md);
-  diagrams + observed findings + paper-writer map in `testing/docs/DIAGRAMS_AND_FINDINGS.md`.
+  diagrams + observed findings + paper-writer map merged inside `testing/docs/LAB_MANUAL.md` §§8–10 (single manual, no separate doc).
 - ✅ Live **smoke** (tiny n, lab issuer): TC-01/02/06 pass in C1 and C2 (TC-07 SKIP —
   needs a genuinely expired token); stolen bearer token replayed 5/5 in C1, blocked 0/5 in C2;
   proof replay with `jti` cache blocked 0/3; HTTP revocation delay ~0.01–0.03 s;
