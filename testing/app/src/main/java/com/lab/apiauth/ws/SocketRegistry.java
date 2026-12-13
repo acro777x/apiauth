@@ -27,6 +27,11 @@ public class SocketRegistry {
         return bySessionId.get(session.getId());
     }
 
+    /** Snapshot of all bound sessions (periodic revalidation scans this). */
+    public List<BoundSession> all() {
+        return List.copyOf(bySessionId.values());
+    }
+
     public List<WebSocketSession> sessionsOf(String user) {
         return bySessionId.values().stream()
             .filter(b -> Objects.equals(b.user(), user) && b.session().isOpen())

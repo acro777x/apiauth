@@ -103,6 +103,19 @@ def main():
                 print(f"   uncensored median={med:.2f}s IQR=[{q1:.2f},{q3:.2f}] range=[{min(unc):.2f},{max(unc):.2f}]")
             km_text = f"{km:.2f}s" if km is not None else f"not reached (>{max(times):.1f}s, majority censored)"
             print(f"   Kaplan-Meier median: {km_text}")
+            # Headline metric upgrade: exact post-revocation delivered-message COUNT
+            # in the fixed window (uncensored even when survival time is censored).
+            counts = []
+            for r in rs:
+                v = r.get("post_revoke_delivered_count")
+                if v not in ("", None):
+                    try:
+                        counts.append(int(float(v)))
+                    except ValueError:
+                        pass
+            if counts:
+                cq1, cmed, cq3 = quartiles([float(c) for c in counts])
+                print(f"   HEADLINE delivered-after-revoke count: median={cmed:.0f} IQR=[{cq1:.0f},{cq3:.0f}] range=[{min(counts)},{max(counts)}] n={len(counts)} runs")
             if any(cens):
                 print(f"   NOTE: {sum(cens)} censored runs report survival >={max(times):.1f}s (cap), not exact values.")
 

@@ -19,8 +19,9 @@ app:
     # DECISIONS (4): 30 min for E3 so survival is not a TTL artefact. MUST match issuer. Same in C1/C2.
     ttl-minutes: 30
   ws:
-    # DECISIONS (9): baseline | close-on-revoke | per-message-check
+    # DECISIONS (9)+⑫: baseline | close-on-revoke | per-message-check | periodic-check
     mode: ${WS_MODE:baseline}
+    periodic-seconds: ${WS_PERIODIC_SECONDS:5}
   dpop:
     enabled: ${DPOP_ENABLED:false}          # C1=false (bearer), C2=true (require proof)
     proof-window-seconds: 300               # iat acceptance window incl. clock skew

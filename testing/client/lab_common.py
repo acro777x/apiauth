@@ -30,6 +30,9 @@ SCHEMA = [
     "ws_handshake_result", "ws_close_code", "protected_action_completed",
     "message_id", "message_delivered_to_recipient", "latency_ms",
     "error_category", "notes", "censored", "survival_seconds", "message_rate_hz",
+    # Headline E3 metric upgrade (13 Dec): exact post-revocation delivered-message COUNT
+    # within the fixed observation window — uncensored even when survival time is censored.
+    "post_revoke_delivered_count", "post_revoke_sent_count",
 ]
 
 

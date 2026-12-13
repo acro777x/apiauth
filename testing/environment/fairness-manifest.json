@@ -1,0 +1,72 @@
+{
+  "study_id": "zombie-token-2026",
+  "generated_at_utc": "2026-12-13T14:10:51.190146+00:00",
+  "git_commit": "448a1b6fe53bf0b1abbe6930c6f3bd5f865ef1df",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "cpu_count": 12,
+    "python": "3.14.3"
+  },
+  "tools": {
+    "java_mvn": null,
+    "docker": null
+  },
+  "fairness_rule": "C1 vs C2 differ ONLY in DPOP_ENABLED (protection mechanism). Same app commit, host, TTL, denylist, revocation path, message rate, endpoints.",
+  "configs": {
+    "C1": {
+      "dpop_enabled": false,
+      "token_type": "bearer",
+      "authz_header": "Authorization: Bearer <token>"
+    },
+    "C2": {
+      "dpop_enabled": true,
+      "token_type": "dpop-bound",
+      "authz_header": "Authorization: DPoP <token> + DPoP proof header (htm/htu/iat/ath/jti, cnf.jkt check)"
+    }
+  },
+  "token_ttl": {
+    "systemA_config_minutes": 30,
+    "lab_issuer_seconds_default": 1800,
+    "keycloak_realm": "record exp-iat from a sample token at run start (KC default 300s unless overridden)",
+    "effective_expiry_note": "Spring default validator allows ~60s clock skew past exp (LAB_MANUAL Step 30)"
+  },
+  "experiment_constants": {
+    "e3_message_rate_hz": 2.0,
+    "e3_measurement_resolution_s": 0.5,
+    "e3_cap_seconds_study": 120,
+    "e3_headline_metric": "post-revoke delivered-message COUNT in fixed window (uncensored); survival time reported secondarily with censoring",
+    "e4_poll_ms": 100,
+    "dpop_proof_window_seconds": 300,
+    "htu_convention": "http(s)://host/path (DECISIONS 07)"
+  },
+  "denylist": {
+    "type": "in-memory (single replica)",
+    "key": "{issuer}:{jti}",
+    "ttl": "token exp",
+    "durability": "LOST on app restart (restart probe, LAB_MANUAL Step 32)",
+    "checked": [
+      "HTTP /api/** (filter)",
+      "/auth/**",
+      "WS handshake",
+      "per-message / periodic modes"
+    ]
+  },
+  "ws_modes": [
+    "baseline",
+    "close-on-revoke",
+    "per-message-check",
+    "periodic-check (System A; app.ws.periodic-seconds default 5)"
+  ],
+  "system_pins": {
+    "A_internal": "repo commit 448a1b6fe53bf0b1abbe6930c6f3bd5f865ef1df",
+    "B_callicoder": "commit=2b708ddf1074192f5db056895cb1e3c055a546a9",
+    "C_gaofangyu": "commit=157c19e8cf2d6b36afc9b8cfdd0e16211b842d8e",
+    "D_buildswitharpit": "commit=41cac1a91697107cfdd855c3e6aba8d0942e7479"
+  },
+  "issuer": {
+    "study": "Keycloak 26.0.1 via docker-compose (realm lab, scripts/setup_keycloak.py) \u2014 DPoP cnf binding status: see LAB_MANUAL Step 31",
+    "smoke_only": "tools/lab_issuer.py (any password, cnf from proof header thumbprint, signature at token endpoint NOT verified) \u2014 never for study numbers"
+  },
+  "notes": "Regenerate at each study session start; archive with that session's CSVs. Smoke CSVs (smoke-*.csv) are gitignored and must never be mixed with study denominators."
+}

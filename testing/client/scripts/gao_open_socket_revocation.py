@@ -155,6 +155,7 @@ def one_run(args, provider, victim_key, recip_key, idx):
         "revocation_event_id": payload.get("revoked_jti", run_id), "revocation_timestamp_utc": t_rev_s,
         "error_category": stop_reason, "survival_seconds": round(max(survival, 0.0), 3),
         "censored": str(censored).lower(), "message_rate_hz": RATE_HZ,
+        "post_revoke_delivered_count": len(delivered_post), "post_revoke_sent_count": len(post_ids),
         "protected_action_completed": str(bool(delivered_post)).lower(),
         "message_delivered_to_recipient": str(bool(delivered_post)).lower(),
         "notes": (f"adopted=gaofangyu@157c19e; baseline=10/10; post={len(delivered_post)}/{len(post_ids)}; "

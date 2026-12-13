@@ -66,7 +66,9 @@ State exactly this in the paper's threat model (§3 of blueprint).
 ## ⑨ Two mitigations compared (cheap, real contribution)
 `app.ws.mode` ∈ `baseline` (measure real behaviour first — no new feature),
 `close-on-revoke` (TC-11: logout/revoke closes user's sockets), `per-message-check`
-(each message re-checks denylist). Comparing the two mitigations gives
+(each message re-checks denylist), `periodic-check` (added 13 Dec, LAB_MANUAL Step 33:
+server re-checks denylist every `app.ws.periodic-seconds` (default 5) per socket and
+closes revoked sockets — tunable window-vs-cost point). Comparing mitigations gives
 security-vs-latency trade-off. → `ws/ChatWebSocketHandler.java`, `ws/SocketRegistry.java`
 
 ## ⑩ Fallback gate: 27 December

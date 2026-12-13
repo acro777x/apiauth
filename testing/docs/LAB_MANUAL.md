@@ -1150,9 +1150,159 @@ number means anything (README.md). TC-07 is still outstanding — see Section 7.
   and controls pass unchanged. VERIFY #1 narrows to *DPoP support in this Keycloak version*
   (password-grant tokens above are Bearer; C2/DPoP on Keycloak is still to verify — §7).
 
+### Step 30 — 2026-12-13 — TC-07 expired-token control (C1 PASS past exp+60 s skew; C2 pending KC DPoP probe)
+
+- **What was done (plain words):** TC-07 (expired token must be rejected) was SKIP everywhere
+  until today — it blocks the readiness gate (controls must all pass before study data).
+  Wrote a dedicated script that creates a short-lived (60 s) Keycloak client, proves its
+  token works, waits past expiry, and expects 401. First run **FAILED in an informative
+  way**: 2 s after `exp` the token still returned 200 — Spring's default JWT validator
+  allows **60 s clock skew** past `exp`. Fixed the script to wait past exp+65 s and re-ran:
+  **401 → TC-07 C1 PASS**. The C2 half (same script, `--config dpop`, app restarted with
+  `DPOP_ENABLED=true`) is the next step entry once its run completes — including whether
+  Keycloak binds `cnf` at all (first probe token showed `cnf=None`).
+- **Exact files created/edited:**
+  - `scripts\tc07_expired_token.py` (**new**): ensures client `api-auth-shortttl`
+    (`access.token.lifespan=60`, `lab-aud` default scope), password-grant token (+ DPoP
+    proof header in C2 mode), before/after protected calls, CSV row via `lab_common`
+  - `data\raw\smoke-tc07.csv` (gitignored smoke evidence: first FAIL row at exp+2 s kept,
+    then PASS row at exp+65 s — both are evidence, neither deleted)
+  - This entry + `reports\run-notes.md` row (docs)
+- **Command / test + result:**
+  - Run 1 (C1, wait exp+2 s): token `exp-iat=60s aud=['api-auth','account']`, before=200,
+    after=**200 → FAIL** (discovered the 60 s skew empirically)
+  - Fix: wait `exp - now + 65` s (past skew), notes flag `waited_past_exp_plus_60s_skew=True`
+  - Run 2 (C1): before=200 protected=True, after=**401 protected=False → TC-07 C1 PASS** (exit 0)
+- **Bug found & fix:** Script waited only past `exp`; Spring Security's default
+  `TimestampValidator` skew (60 s) accepted the token. Fix is in the *test*, not the app:
+  production readers must know tokens remain accepted up to ~60 s past `exp` in this stack
+  (recorded for the paper's Limitations/methods: effective expiry = exp + skew).
+- **Why it matters:** Bucket-A control TC-07 now passes in C1 on the real Keycloak stack.
+  C2 TC-07 + KC DPoP binding (`cnf` present?) is the immediately following step — if KC
+  26.0.1 does not bind, C2 study arm stays on the lab issuer (documented limitation).
+
+### Step 31 — 2026-12-13 — Keycloak DPoP binding VERIFIED (KC_FEATURES=dpop, cnf present): TC-07 C2 PASS, controls C2 PASS, E2 smoke
+
+- **What was done (plain words):** Answered VERIFY #1 for the pinned Keycloak 26.0.1.
+  First TC-07 C2 attempt: token issued WITH a DPoP proof header came back `cnf=None`,
+  legitimate C2 call 401 (before-expiry) — proof ignored. Tested the feature-flag route:
+  Keycloak with `KC_FEATURES=dpop` (first via a throwaway compose override, then baked
+  into `docker-compose.yml` so plain `docker compose up` keeps it). Re-running setup +
+  TC-07 C2 then showed `cnf={'jkt': ...}` present, before-expiry **200**, after-expiry
+  **401 → TC-07 C2 PASS**. Bucket-A controls in C2 then passed (TC-01/02/06; TC-07 via
+  this script), and E2 smoke ran in both configs on the Docker stack.
+- **Exact files created/edited:**
+  - `docker-compose.yml` — Keycloak env `KC_FEATURES=${KC_FEATURES:-dpop}` (baked; an
+    override-only test first recreated Keycloak without the flag and wiped the realm —
+    lesson: bake flags into compose, never rely on ad-hoc overrides for stateful services)
+  - `scripts\setup_keycloak.py` — already in repo (Step 29); re-run idempotently after
+    each Keycloak recreate (realm/client/users/mappers all 201/409 as expected)
+  - Smoke CSVs (gitignored): `data\raw\smoke-tc07.csv` (C2 PASS row appended),
+    `data\raw\smoke-docker-e2-c2.csv`, `data\raw\smoke-docker-e2-c1.csv`
+- **Command / test + result:**
+  - KC without flag, TC-07 C2: `cnf=None`, before=401 → FAIL-as-designed (legit C2 blocked)
+  - KC with `KC_FEATURES=dpop` (compose-baked), TC-07 C2: `cnf` present,
+    before=200 protected=True, wait exp+65 s, after=**401 → TC-07 C2 PASS** (exit 0)
+  - `valid_controls.py --config dpop` (Keycloak tokens, app `DPOP_ENABLED=true`): **ALL PASS**
+  - E2 smoke (`replay_websocket_handshake.py`, 5 trials): **C1 5/5 = 100%** (Wilson 95% CI
+    56.6%–100%), **C2 (token-only/wrong-key arm) 0/5 = 0%** (Wilson 0%–43.4%) — n=5 smoke only;
+    C2 legitimate delivery proven by TC-02 in controls above
+- **Bug found & fix:** (1) KC 26.0.1 ignores DPoP proofs unless the `dpop` preview feature
+  is enabled → bake `KC_FEATURES=dpop` into compose. (2) Compose override experiments
+  recreate the Keycloak container and wipe the in-container realm/H2 data → always re-run
+  `scripts\setup_keycloak.py` after a Keycloak recreate (idempotent by design).
+- **Why it matters:** VERIFY #1 is **answered**: pinned Keycloak 26.0.1 *does* DPoP-bind
+  (`cnf.jkt`) with the feature flag. Bucket-A controls now pass in **both** configs on the
+  real stack (TC-07 C1 Step 30 + C2 here), satisfying the readiness gate for System A.
+  The earlier "C2 stays on lab issuer" fallback is no longer needed for System A study runs.
+
+### Step 32 — 2026-12-13 — Restart-durability probe: denylist LOST on app restart (finding)
+
+- **What was done (plain words):** Cheap high-value probe suggested in review: revoke a
+  token, restart the app, replay the *same* token. If it works again, revocation does not
+  survive a restart (in-memory denylist) — a reportable durability finding.
+- **Exact files created/edited:**
+  - `scripts\restart_durability_probe.py` (**new**, two-phase; token held only in a Temp
+    file outside the repo, deleted by phase 2)
+  - No app code changed (probe measures existing in-memory `LabDenylist` behaviour)
+- **Command / test + result:**
+  - Phase 1 (Docker System A, C1): protected **200** → `POST /auth/logout` 200 (jti in
+    response) → protected **401** (denylist working in-process)
+  - `docker compose restart app` → health 200
+  - Phase 2 (same token): protected **200 → VERDICT: denylist LOST on restart**
+- **Bug found & fix:** No bug — expected in-memory behaviour confirmed live. Paper must
+  state it (Limitations §10): single-replica in-memory denylist has no restart durability;
+  a Redis/persistent denylist is future work (blueprint risk register).
+- **Why it matters:** Turns an assumption into a measured paragraph: revocation is
+  process-local. Also validates that study runs must not restart the app mid-cell without
+  recording it (fairness manifest, Step 33).
+
+### Step 33 — 2026-12-13 — Headline count metric + periodic-revalidation mode (System A) + fairness manifest + manual drift fixes
+
+- **What was done (plain words):** Three paper-strength upgrades from the 13 Dec review:
+  (A) E3 headline becomes the exact **count of messages delivered after revocation** in the
+  fixed window (uncensored even when survival time is censored at cap); (B) a fourth WS mode
+  **periodic-check** (denylist re-check every N s per socket, close 4401) giving a tunable
+  window-vs-cost design space; (C) a **fairness manifest** generator logging per-session
+  equivalence facts. Plus the manual-drift fixes the review listed (this step's doc edits).
+- **Exact files created/edited:**
+  - `client\lab_common.py` — CSV schema += `post_revoke_delivered_count`, `post_revoke_sent_count`
+  - `client\scripts\open_socket_revocation.py` (A), `stomp_open_socket_revocation.py` (B),
+    `gao_open_socket_revocation.py` (C), `realtime_open_socket_revocation.py` (D) — each row
+    now carries both counts; A runner close-detection hardened (peek 0.05 s→0.3 s + `connected` flag)
+  - `scripts\analyze_results.py` — E3 section prints HEADLINE count median/IQR/range when the
+    count columns exist (old smoke CSVs without columns still analyse by time only)
+  - `app\...\ws\ChatWebSocketHandler.java` — periodic scanner (`@Scheduled` 1 s tick, per-session
+    ≥`app.ws.periodic-seconds` re-check, close 4401); `ws\SocketRegistry.java` — `all()` snapshot;
+    `ApiAuthApplication.java` — `@EnableScheduling`; `application.yml` — `app.ws.periodic-seconds=5`
+  - `scripts\fairness_manifest.py` (**new**) + generated `environment\fairness-manifest.json`
+    (git commit at generation `26e3d12`; regenerate at study start — script is the artifact)
+  - `DECISIONS.md` ⑨ — modes list += `periodic-check`
+  - This manual: §3 heading/rows refreshed, new §4 Repository map, §5 ports/Maven lines corrected,
+    §7 checklist updated (D-smoke + TC-07 items completed), §9 Diagram-1 port note, §10 limitation added
+- **Command / test + result:**
+  - System A rebuild (system Maven, Step 28): `mvn -B package -DskipTests` → **exit 0**
+  - Periodic smoke (local jar :18090 + lab issuer, `WS_MODE=periodic-check`,
+    `WS_PERIODIC_SECONDS=5`, cap 10 s, n=1): last post-revoke delivery at **2.815 s**,
+    **delivered count = 7** (analyzer HEADLINE line over joined CSVs: median 7, n=1 with
+    count column). Server log proves the close: `ws_periodic_close ... code=4401` at
+    revoke+~2.8 s. Runner stop-label said `cap` (its 50 ms peek missed the close frame) —
+    fixed as above *after* this run; survival/count values are unaffected, label only.
+    Re-run with fixed runner is part of study runs (Step 34 packaging records it).
+  - `fairness_manifest.py --repo apiauth` → `environment\fairness-manifest.json` written
+  - `py_compile` on all touched Python files → **exit 0**; pytest re-verification in Step 34
+- **Bug found & fix:** Periodic-close detection miss in the A runner (above) — fixed in
+  runner, not server (server log is ground truth). Also `application.yml` for System A now
+  has BOTH `mode` comment updated and `periodic-seconds` (default 5) under `app.ws`.
+- **Why it matters:** The paper headline becomes an exact comparable count across A/B/C/D
+  ("240 messages delivered by a logged-out user in 120 s" at study scale), periodic mode
+  gives the required design-space curve (baseline ∞ / periodic ≤N s / per-message ~0),
+  and fairness is provable from one generated file instead of asserted.
+
+### Step 34 — 2026-12-13 — Packaging: TC-07/E2/probe/metric/periodic/manifest pushed; full draft assembly next
+
+- **What was done (plain words):** Synced all Step 30–33 code + docs into the repo and
+  pushed (selective-add only, Step 15 rule). Containers left running (app C1 mode after
+  the Step 32 restart, Keycloak with `KC_FEATURES=dpop`, Postgres) for Ashish to inspect.
+- **Exact files created/edited:** `scripts\tc07_expired_token.py`,
+  `scripts\restart_durability_probe.py`, `scripts\fairness_manifest.py`,
+  `environment\fairness-manifest.json`, `docker-compose.yml` (`KC_FEATURES`),
+  `app\...` (periodic mode + preferred_username already in Step 29), `client\...`
+  (count columns + runner fix), `scripts\analyze_results.py` (HEADLINE counts),
+  `DECISIONS.md`, `docs\LAB_MANUAL.md` (Steps 30–34 + drift fixes), `docs\ENVIRONMENT_EXPLAINED.md`,
+  `reports\run-notes.md`, root + testing `README.md` status lines.
+  Push status: **pending this session's push — verify commit hash in git log** (no hash invented here).
+- **Command / test + result:** `pytest client\tests -q` re-run after edits → **9 passed**;
+  `py_compile` on all touched Python files → **exit 0**. Study-scale runs have NOT started
+  yet (§7) — TC-07/E2/probe/periodic above are all smoke-scale evidence.
+- **Bug found & fix:** None new in packaging itself.
+- **Why it matters:** Readiness gate is now honest: TC-01/02/06/07 pass in C1 **and** C2 on
+  the real Keycloak stack; E2 smoke exists both configs; durability probe measured;
+  headline metric + periodic mode + fairness manifest ready for study scale (14–20 Dec plan).
+
 ---
 
-## 3. Current state snapshot (as of 13 Dec 2026, after Step 24)
+## 3. Current state snapshot (as of 13 Dec 2026, after Step 34)
 
 ### 3.1 Systems A–D
 
@@ -1193,10 +1343,29 @@ api auth/
 
 | | Where | Detail |
 |---|---|---|
-| **Pushed** (`apiauth` `testing/`, github.com/acro777x/apiauth) | `f3aaf20` (13 Dec) System A lab; `78c26f2` (13 Dec) System B + name fix + env guide. Full hashes in Step 15. Earlier team commits (papers/README) predate the lab: `e9c6e63`…`ff882e7`. | Verified by `git log` + `git ls-tree` (Step 15). CI `.github/workflows/ci.yml` triggered on push. |
+| **Pushed** (`apiauth` `testing/`, github.com/acro777x/apiauth) | `f3aaf20` System A lab; `78c26f2` System B + name fix + env guide; `18d54c5` Systems C+D + CI; `26e3d12` this manual merged (Steps 1–27, §§8–10); `448a1b6` Docker stack (Steps 28–29); Step 30–34 batch pending this push — verify in `git log`. Earlier team commits predate the lab. | Verified by `git log` + `git ls-tree` (Steps 15/34). CI jobs run on push (check Actions, do not cite unobserved passes). |
 | **Local-only, never push** | `docs\chat-transcript.txt` (evidence transcript); `data\raw\smoke-*.csv` (all smoke results incl. A/B/C — and any D CSVs); `adopted\upstream\` (fetched System B clone, no LICENSE); Temp clones (candidates, portable Maven); `client\.venv\`, `app\target\` | Enforced by `.gitignore` in both trees. |
-| **Local, not yet pushed** | System C (`adopted\system-c\`, `gao_open_socket_revocation.py`, gao smoke CSVs), System D script + patch checkout, this `LAB_MANUAL.md` | Push with selective-add only (Step 15 rule) after appending the D-smoke step; never `git add -A` in `apiauth\`. |
+| **Local runtime state** | Docker containers left running 13 Dec: app :8080 (C1 mode after Step 32 restart), Keycloak :8081 (`KC_FEATURES=dpop`, realm `lab` in container layer), Postgres :5432. Smoke CSVs + Temp clones stay local/gitignored. | Recreate realm after any Keycloak recreate: `python scripts\setup_keycloak.py`. Never `git add -A` in `apiauth\` (Step 15). |
 | **Caution** | `git status` in `apiauth\` currently shows deletions of teammates' paper files (uncommitted). They are **not** lab changes — do not commit them as part of lab pushes. | Step 15. |
+
+---
+
+## 4. Repository map (where everything lives)
+
+| Path (in `testing/`) | What it is |
+|---|---|
+| `app/` | System A internal raw-WS Spring Boot app (C1/C2, denylist, ticket Design B, periodic mode) |
+| `adopted/` (+ `patch/`) | System B callicoder STOMP @2b708dd — patch overlay only (upstream no LICENSE; fetch pinned) |
+| `adopted/system-c/app/` | System C gaofangyu raw WS @157c19e (MIT vendored, H2, lab patch) |
+| `adopted/system-d/app/` | System D buildswitharpit STOMP @41cac1a (MIT vendored, JDK 21, jti patch; tests not vendored) |
+| `client/` | Python DPoP lib (`dpop_client.py`), shared helpers + CSV schema (`lab_common.py`), E1–E6/controls/benchmark scripts, `tests/` (9 pytest) |
+| `scripts/` | `inspect_app.py` (Phase-0 grep), `analyze_results.py` (Wilson + Kaplan–Meier + HEADLINE counts), `setup_keycloak.py`, `tc07_expired_token.py`, `restart_durability_probe.py`, `fairness_manifest.py`, `setup_local.ps1` |
+| `tools/lab_issuer.py` | Smoke-only issuer (any password) — never study numbers |
+| `environment/` | `capture_env.py`, `manifest.json`, `fairness-manifest.json` (regenerate per study session) |
+| `config/` | `c1-bearer.example.yaml`, `c2-dpop.example.yaml` (only `DPOP_ENABLED` differs) |
+| `docker-compose.yml` | Postgres + Keycloak 26.0.1 (`KC_FEATURES=dpop`, `KC_HOSTNAME=host.docker.internal:8081`) + app |
+| `docs/` | This manual (single document: §§8 findings, §9 diagrams, §10 paper map), `ENVIRONMENT_EXPLAINED.md`, `SYSTEM_FACTS.md`, `CHAT_ANALYSIS.md`, `LITERATURE_VERIFY.md`; `chat-transcript.txt` LOCAL ONLY |
+| `data/raw/`, `results/`, `reports/run-notes.md` | Smoke CSVs gitignored / study CSVs to come; run log + gates |
 
 ---
 
@@ -1207,9 +1376,14 @@ Do not duplicate the guide here; the essentials for reading this manual:
 - **Laptop already had:** Python 3.14.3, Java Temurin 17, git. **Missing:** Docker, Maven, `gh`.
 - **venv (Python toolbox):** `client\.venv\` — activate before any Python work:
   `.\.venv\Scripts\Activate.ps1`. Global Python is never used for this project.
-- **Portable Maven 3.9.9:** `%TEMP%\opencode\apache-maven-3.9.9\bin\mvn.cmd` (System D built on JDK 21; A/B/C on JDK 17). `scripts\setup_local.ps1` recreates venv + Maven (Step 18).
+- **Maven:** system **3.9.11 installed 13 Dec** at `%LOCALAPPDATA%\Programs\apache-maven-3.9.11`
+  on USER PATH (Step 28; new terminal required). Portable 3.9.9 in Temp still exists as fallback.
+  System D needs JDK 21 (portable in Temp `tools-stomp1` locally; CI uses setup-java 21).
+  `scripts\setup_local.ps1` recreates venv + portable Maven (Step 18).
 - **Lab issuer (smoke only):** `python tools\lab_issuer.py --port 18081` — stands in for Keycloak until VERIFY #1 is resolved.
-- **Ports:** app A `:8080`, issuer `:18081`, System B run with `--server.port=8082`, System C `:8083`. `127.0.0.1` = this laptop.
+- **Ports:** app A `:8080`, Keycloak `:8081`, Postgres `:5432`, lab issuer `:18081`, System B lab `:8082`,
+  System C upstream default `:8083` but lab runs override `--server.port=18086` (Diagram 1 shows lab ports),
+  System D lab `:18087`, System A periodic local-jar smoke `:18090`. `127.0.0.1` = this laptop.
 - **Key env vars:** `JWT_ISSUER`, `JWT_JWK_SET_URI`, `JWT_AUDIENCE=api-auth`, `DPOP_ENABLED=false|true` (C1/C2), `WS_MODE=baseline|close-on-revoke|per-message-check`, `LAB_BASE`, `LAB_TOKEN_URL` (+ `LAB_CLIENT_ID/-SECRET`, `LAB_USERNAME/-PASSWORD`).
 - **Health check:** `http://127.0.0.1:8080/actuator/health` → `{"status":"UP"}`. All test servers were stopped afterwards (ports free).
 
@@ -1265,15 +1439,13 @@ snapshot table, and `README.md` status line if the honest status changed.
 > (inserted before this section, Step 24 being the current last entry), plus a
 > `reports\run-notes.md` row and a Section 3 snapshot update — in the same session.
 
-- [ ] **Finish System D live smoke (Step 24 follow-up — do this first).** Run
-  `client\scripts\realtime_open_socket_revocation.py` against the JDK-21-built
-  buildswitharpit patch (baseline first, then mitigated mode if applicable; record
-  JDK, port, cap, n, censored?). Append the result as the next step entry with exact
-  numbers from the CSV — until that entry exists, cite no System D survival figure.
-  Then push System C + System D + this manual with selective-add only (Step 15 rule).
-- [ ] **TC-07 expired-token control.** Issue a genuinely expired token (short-TTL lab
-  issuer token or Keycloak) and prove TC-01/02/06/07 all pass in C1 and C2.
-  Definition of ready (`reports\run-notes.md`) requires this before formal collection.
+- [x] **System D live smoke — DONE (Steps 24–25).** Baseline ≥8.999s censored,
+  per-message-check 0.0s (n=1 each @10s). System D survival figures may now be cited
+  as smoke evidence with those limits stated.
+- [x] **TC-07 expired-token control — DONE for C1+C2 on Keycloak (Steps 30–31)**,
+  with the recorded caveat: effective expiry includes Spring's ~60s validator skew
+  (wait past exp+65s in `scripts\tc07_expired_token.py`). Bucket-A gate (TC-01/02/06/07)
+  is now satisfied on System A Docker stack in both configs (TC-07 via its own script).
 - [ ] **VERIFY #1/#2 — Keycloak decision.** Check the exact Keycloak version's DPoP
   support (admin console + release notes) and Spring Security native DPoP for the
   pinned version. Replace `tools\lab_issuer.py` (smoke-only) with Keycloak for study
@@ -1284,7 +1456,10 @@ snapshot table, and `README.md` status line if the honest status changed.
   E3: 30 runs, 120 s cap, 2 msg/s (±0.5 s), report censored as `≥120s` + Kaplan–Meier.
   E4: 30 runs. E5/E6 only if time (stretch). Same TTL/revocation/host/workload for
   C1/C2; controls (TC-01/02/06/07) first, every time. Systems: A full grid; B and C
-  E3/TC-09 replication (30×120 s); D bearer replication if its smoke (first item) passes.
+  E3/TC-09 replication (30×120 s); D bearer replication (smoke passed, Step 25).
+  Headline metric = post-revoke delivered COUNT in fixed window (Step 33), survival
+  time secondary with censoring; add long-observation arm (5×900 s, A-C1/C2) and
+  periodic-check mode (A) cells; E1 also on B and C (closes self-built-only hole).
   Estimated E3-capped time ≈2.3 h/run-set (DECISIONS ⑤) — schedule heavy runs 25–31 Dec
   unless the team agrees otherwise in writing (exam-period conflict, `VERIFY.md`).
 - [ ] **27 Dec 2026 fallback gate (DECISIONS ⑩).** Decide in writing in
@@ -1461,6 +1636,7 @@ wrong thing (signaling-only semantics).
 How to read: left = who issues tokens and who attacks; middle = the four systems under
 test, each with its own denylist; right = results landing in CSVs for analysis.
 Source: LAB_MANUAL Steps 3–5, 12–14, 20, 23, 25; `DECISIONS.md` ③⑪⑫.
+Ports in diagrams are LAB overrides (C upstream default 8083 → lab 18086; B lab 8082; D lab 18087; A Docker 8080).
 
 ```mermaid
 flowchart LR
@@ -1623,7 +1799,7 @@ flowchart LR
 | **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (TTL 30 min, 120 s cap, 2 msg/s = ±0.5 s, three modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 still pending** — no study claim until expired-token control passes; same TTL/host/workload C1 vs C2 |
 | **Results** | Study CSVs (to be generated in `data/raw/`, currently only `smoke-*.csv` gitignored) via `scripts/analyze_results.py`; smoke values in §8.1 above for pilot paragraph only | **Kaplan–Meier survival curves** per system×config×mode from study E3 CSVs (`survival_seconds` + `censored` columns); **Wilson replay charts** (k/n + 95% CI) for E1/E2/E6 from study CSVs; E4 delay median/IQR | Smoke n=1 vs study 100/30 — never mix denominators; censored = `≥120s`, never exact; **lab issuer is smoke-only** (Keycloak = VERIFY #1); **D has no DPoP arm** (Bearer replication only, DECISIONS ⑫) |
 | **Discussion** | Findings F1–F8 above; `DECISIONS.md` ⑨ (mitigation trade-off), ⑩ (27 Dec gate / Fallback A), `adopted/CANDIDATE_MATRIX.md` (adoption limits, F8) | Diagram 4 (candidate funnel) | Mitigation cost (per-message latency) is unmeasured at scale — do not invent numbers; STOMP close-on-revoke is reject-at-next-SEND/frame analogue, state it |
-| **Limitations** | `VERIFY.md` (all 5 items until closed), `docs/ENVIRONMENT_EXPLAINED.md` §4 (no Docker run, in-memory denylist, lab issuer), `DECISIONS.md` ①②⑦ (Design A, raw-WS preference, htu decision), LAB_MANUAL Step 24–25 (D: no DPoP arm, JDK 21, default-secret override note) | None | List honestly: lab issuer vs Keycloak, TC-07 pending at smoke time, single-replica in-memory denylist, non-browser Design A, D Bearer-only, B old Boot 2.5.5 stack |
+| **Limitations** | `VERIFY.md` (all 5 items until closed), `docs/ENVIRONMENT_EXPLAINED.md` §4 (in-memory denylist, lab issuer), `DECISIONS.md` ①②⑦ (Design A, raw-WS preference, htu decision), LAB_MANUAL Steps 24–25 (D: no DPoP arm, JDK 21, default-secret override note), Step 32 (denylist lost on restart) | None | List honestly: lab issuer vs Keycloak, single-replica in-memory denylist **lost on app restart (Step 32 probe: replay 200 after restart)**, non-browser Design A, D Bearer-only, B old Boot 2.5.5 stack, effective expiry = exp+~60s validator skew (Step 30) |
 | **Appendix** | `adopted/UPSTREAM_PIN.txt`, `adopted/system-c/UPSTREAM_PIN.txt` + `ATTRIBUTION.md`, `adopted/system-d/UPSTREAM_PIN.txt` + `ATTRIBUTION.md`, `environment/manifest.json`, `docs/LITERATURE_VERIFY.md` (search log to complete) | Full smoke table (§8.1) + study tables (k/n, Wilson CIs, KM medians) | State exclusions (e.g. 3 DER-bug C2 rows, LAB_MANUAL Step 8); smoke CSVs are gitignored/local — study CSVs + `analyze_results.py` output must be archived with the paper |
 
 ### CSV → figure cheat-sheet (when study data exists)

@@ -110,9 +110,14 @@ def one_run(args, provider, victim_key, recip_key, idx):
                 pass
             next_tick += 1.0 / RATE_HZ
             collect(0.55)
-            # socket closed by server? (recv on sender would surface here via poll)
+            # socket closed by server? (peek longer + connected flag: periodic-close smoke
+            # showed the 50ms peek could miss the close frame and mislabel stop as "cap")
+            if getattr(sender, "connected", True) is False:
+                stop_reason = "socket-closed"
+                close_initiator = "server"
+                break
             try:
-                sender.settimeout(0.05)
+                sender.settimeout(0.3)
                 peek = sender.recv()
                 if "token_revoked" in peek:
                     stop_reason = "rejected-per-message"
@@ -160,6 +165,7 @@ def one_run(args, provider, victim_key, recip_key, idx):
         "ws_close_code": close_code, "error_category": stop_reason,
         "survival_seconds": round(max(survival, 0.0), 3),
         "censored": str(censored).lower(), "message_rate_hz": RATE_HZ,
+        "post_revoke_delivered_count": len(delivered_post), "post_revoke_sent_count": len(post_ids),
         "protected_action_completed": str(bool(delivered_post)).lower(),
         "message_delivered_to_recipient": str(bool(delivered_post)).lower(),
         "notes": (f"baseline_delivered=10/10; post_revoke_delivered={len(delivered_post)}/{len(post_ids)}; "

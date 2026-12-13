@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -31,12 +32,38 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final SocketRegistry registry;
     private final Denylist denylist;
     private final String wsMode;
+    private final long periodicSeconds;
+    private final java.util.Map<String, Instant> lastPeriodicCheck = new java.util.concurrent.ConcurrentHashMap<>();
 
     public ChatWebSocketHandler(SocketRegistry registry, Denylist denylist,
-                                @Value("${app.ws.mode:baseline}") String wsMode) {
+                                @Value("${app.ws.mode:baseline}") String wsMode,
+                                @Value("${app.ws.periodic-seconds:5}") long periodicSeconds) {
         this.registry = registry;
         this.denylist = denylist;
         this.wsMode = wsMode;
+        this.periodicSeconds = periodicSeconds;
+    }
+
+    /**
+     * Periodic revalidation (DECISIONS ⑫ upgrade): every second, for each open socket
+     * whose last check is at least periodic-seconds old, re-check the denylist and
+     * close revoked sockets (4401). Zombie window bounded by ~periodic-seconds + scan tick,
+     * at a cost of one lookup per session per window (vs per-message lookup).
+     */
+    @Scheduled(fixedDelay = 1000)
+    public void periodicRevocationCheck() {
+        if (!"periodic-check".equals(wsMode)) return;
+        Instant now = Instant.now();
+        for (SocketRegistry.BoundSession bound : registry.all()) {
+            if (!bound.session().isOpen()) continue;
+            Instant last = lastPeriodicCheck.get(bound.session().getId());
+            if (last != null && now.isBefore(last.plusSeconds(periodicSeconds))) continue;
+            lastPeriodicCheck.put(bound.session().getId(), now);
+            if (denylist.isRevoked(bound.issuer(), bound.jti())) {
+                log.info("ws_periodic_close session={} user={} at={}", bound.session().getId(), bound.user(), now);
+                try { bound.session().close(new CloseStatus(4401, "token_revoked")); } catch (java.io.IOException ignored) {}
+            }
+        }
     }
 
     @Override
@@ -80,6 +107,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         registry.unregister(session);
+        lastPeriodicCheck.remove(session.getId());
         log.info("ws_close session={} code={} reason={} at={}", session.getId(), status.getCode(), status.getReason(), Instant.now());
     }
 }
