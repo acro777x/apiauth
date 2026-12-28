@@ -25,16 +25,21 @@ from lab_common import base_row, new_run_id, now_utc, write_rows  # noqa: E402
 
 RATE_HZ = 2.0
 PW = "SecurePass123!"
+_USER_IDS: dict[str, int] = {}  # Step 50 fix: register once per server lifetime, cache uid
 
 
 def account(base, email, username):
     s = requests.Session()
-    r = s.post(base + "/api/auth/register", json={"email": email, "password": PW, "username": username}, timeout=10)
-    uid = None
-    try:
-        uid = r.json().get("id")
-    except Exception:
-        pass
+    uid = _USER_IDS.get(email)
+    if uid is None:
+        r = s.post(base + "/api/auth/register", json={"email": email, "password": PW, "username": username}, timeout=10)
+        try:
+            uid = r.json().get("id")
+        except Exception:
+            uid = None
+        if uid is None:
+            raise RuntimeError(f"register failed for {email}: {r.status_code} {r.text[:150]}")
+        _USER_IDS[email] = uid
     r = s.post(base + "/api/auth/login", json={"email": email, "password": PW}, timeout=10)
     r.raise_for_status()
     token = r.json()["accessToken"]
@@ -180,8 +185,10 @@ def main():
     ap.add_argument("--cap-seconds", type=float, default=120.0)
     ap.add_argument("--out", required=True)
     ap.add_argument("--ws-mode-label", default="baseline")
+    ap.add_argument("--start-index", type=int, default=1,
+                    help="first trial_id when resuming an existing CSV without overwriting rows")
     args = ap.parse_args()
-    for idx in range(1, args.runs + 1):
+    for idx in range(args.start_index, args.start_index + args.runs):
         row = one_run(args, idx)
         print(f"run {idx}: survival={row['survival_seconds']}s censored={row['censored']} stop={row['error_category']}")
         write_rows(args.out, [row])

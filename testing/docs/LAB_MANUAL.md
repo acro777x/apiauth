@@ -1701,6 +1701,127 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   one consistent source, and all lab work lives on a dedicated `lab-work` branch for review
   and submission.
 
+### Step 48 — 2026-12-28 — Study CSVs on GitHub; JDK 17 + 21 installed; all four systems build on Linux
+
+- **What was done (plain words):** Ashish asked for the result CSVs on GitHub and to install
+  whatever is needed to continue full replication. Archived the 15 study CSVs (630 rows) +
+  `data\raw\README.md` on branch `lab-work` (`af04277`). Installed **OpenJDK 21** via apt
+  (slow Debian mirror, ~12 min) and **Temurin 17.0.21.1** directly from Adoptium tarball
+  to `~/.local/jdk17`. With those JDKs, **all four systems now build cleanly on Linux**:
+  A (system Maven), B callicoder (JDK 17 maven wrapper), C gaofangyu (JDK 17),
+  D buildswitharpit (JDK 21). One launch typo (`java -jar tools/lab_issuer.py` — Python
+  script) was stopped before writing any CSV and relaunched with `python3`.
+- **Exact files created/edited:** `data\raw\README.md` (**new**), 15 `study-*.csv` archived
+  to `apiauth\testing\data\raw\` on branch `lab-work`; local tools `~/.local/jdk17`,
+  `/usr/lib/jvm/java-21-openjdk-amd64`; no changes to study CSV contents.
+- **Command / test + result:**
+  - `git push origin lab-work` → `38e58e1..af04277` (16 files, 656 insertions)
+  - `/usr/lib/jvm/java-21-openjdk-amd64/bin/java -version` → 21.0.13.1
+  - `~/.local/jdk17/bin/java -version` → 17.0.21.1
+  - System C `JAVA_HOME=~/.local/jdk17 mvn -B package -DskipTests` → BUILD SUCCESS
+  - System B `JAVA_HOME=~/.local/jdk17 sh ./mvnw package -DskipTests` → BUILD SUCCESS
+  - System D `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B package -Dmaven.test.skip=true`
+    → BUILD SUCCESS
+  - System C study replication launched (10×30 s baseline + 10×30 s close-on-revoke);
+    issuer = `tools/lab_issuer.py` (sub=username, because C's LabJwtHandshakeInterceptor
+    looks up DB user by token subject; disclosed as a replication condition difference).
+- **Error encountered & fix:** (1) Debian apt had no `openjdk-17` package → Adoptium Temurin
+  17 tarball (fast); apt 21 was slow but succeeded. (2) `java -jar lab_issuer.py` typo →
+  killed zero-row process, relaunched with `python3`. No data loss, no exclusions.
+- **Why it matters:** Phase D conditional replication is now unblocked technically; all four
+  independent stacks can contribute study-scale replications of the zombie gap and one
+  mitigation, strengthening external validity beyond the 13 Dec pilot evidence.
+
+### Step 49 — 2026-12-28 — Study-scale replication on Systems C and B COMPLETE; D running; deep run prepared
+
+- **What was done (plain words):** With JDK 17 + 21 installed (Step 48), ran full study-scale
+  replication on two independent adopted stacks (10 runs × 30 s cap per cell, 2 msg/s,
+  lab issuer `sub=username` to match their 13 Dec smoke configuration — disclosed):
+  **System C** (gaofangyu raw WS, MIT @157c19e) baseline + close-on-revoke, and
+  **System B** (callicoder STOMP @2b708dd) baseline + per-message-check. Analyzed every
+  cell, archived all CSVs on GitHub `lab-work` (C `8cc7121`, B `f1940b9`). System D
+  replication launched next; deeper 30×120 s + 900 s long-arm script `study_deep_a.sh`
+  prepared and syntax-checked for the IEEE-oriented upgrade.
+- **Exact files created/edited:** `data\raw\study-e3-c-c1-baseline-30s.csv` (10),
+  `study-e3-c-c1-closeonrevoke-30s.csv` (10), `study-e3-b-c1-baseline-30s.csv` (10),
+  `study-e3-b-c1-permessage-30s.csv` (10), `scripts\study_replicate_bcd.sh`,
+  `scripts\study_deep_a.sh` (**new**, env-gated 30×120 s + 5×900 s deep run),
+  `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result (30 s window, 2 msg/s):**
+  - **C baseline (n=10):** 10/10 censored `≥29.2 s`, **median count 55** [55,55], KM median not reached
+  - **C close-on-revoke (n=10):** 10/10 uncensored 0.00 s, **median count 0** [0,0]
+  - **B baseline (n=10):** 10/10 censored `≥29.3 s`, **median count 55** [55,55], sender rewritten ✓, KM not reached
+  - **B per-message-check (n=10):** 10/10 rejected-per-message, 0.00 s, **median count 0** [0,0]
+  - Study CSVs on `lab-work` (`8cc7121`, `f1940b9`); zero secret leakage, unique trial IDs.
+- **Error encountered & fix:** none in B/C replication. Earlier `java -jar lab_issuer.py`
+  typo (Step 48) was corrected before any rows; `mvnw.cmd` on Linux replaced by `sh ./mvnw`.
+- **Why it matters:** The zombie gap and mitigation response now replicate at **study scale**
+  on two more independent codebases (raw WS and STOMP), not just smoke. Four-system
+  replication is nearly complete (D running); deep-run upgrade follows.
+
+### Step 50 — 2026-12-28 — System D duplicate-registration bug fixed; replication resumed without data loss
+
+- **What was done (plain words):** First D replication attempt wrote **1 valid baseline row**
+  then failed: `realtime_open_socket_revocation.py:account()` tried to re-register `bob`
+  on every trial, so trial 2 hit duplicate email and got no user id. Fixed by registering
+  once per server lifetime with a module-level `_USER_IDS` cache (login still runs fresh
+  per trial) and adding `--start-index` so the existing row 1 is preserved and trials 2–10
+  append with unique `trial_id`s. Relaunched D baseline (9 remaining) + per-message (10).
+- **Exact files created/edited:** `client\scripts\realtime_open_socket_revocation.py`
+  (`_USER_IDS` cache + `--start-index`), `data\raw\study-e3-d-c1-baseline-30s.csv` (row 1
+  kept, trials 2–10 appended by resumed run), `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result:** `py_compile` OK; `bash -n study_replicate_bcd.sh` OK;
+  verified existing CSV has 1 row with `trial_id=1` before resume. No rows deleted or
+  overwritten, no exclusions.
+- **Error encountered & fix:** `RuntimeError: bob register/login did not return id`
+  → register-once + uid cache; `--start-index` for clean resume (never overwrite raw data).
+- **Why it matters:** Preserves the no-data-deletion rule while recovering cleanly from a
+  script bug; keeps four-system study-scale replication on track.
+
+### Step 51 — 2026-12-28 — Four-system study-scale replication COMPLETE; deep 30×120 s + 900 s run launched
+
+- **What was done (plain words):** System D's resumed run completed (10 baseline + 10
+  per-message-check; row 1 preserved, trials 2–10 appended with unique IDs). Combined with
+  Steps 39/43/45 (System A core), Step 49 (Systems C and B replication), **all four
+  independent codebases now have study-scale replication** of the zombie gap and a
+  mitigation, with identical results. Analyzed D, archived its 2 CSVs on GitHub `lab-work`
+  (`995ef3f`), and launched `scripts\study_deep_a.sh` for the IEEE-oriented deep run
+  (30 runs × 120 s per config + 5 × 900 s long arm + 120 s mitigated cells).
+- **Exact files created/edited:** `data\raw\study-e3-d-c1-baseline-30s.csv` (10),
+  `study-e3-d-c1-permessage-30s.csv` (10), `scripts\study_deep_a.sh` (launched),
+  `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md`.
+- **Command / test + result (30 s window, 2 msg/s, lab issuer for B/C/D):**
+  - **D baseline (n=10):** 10/10 censored `≥29.2 s`, **median count 55** [55,55], KM not reached
+  - **D per-message-check (n=10):** 10/10 rejected, 0.00 s, **median count 0** [0,0]
+  - Four-system replication summary (all n=10 @30 s): A 54 / B 55 / C 55 / D 55 messages
+    baseline (all censored), and 0 messages in each mitigated cell (A close/per-message,
+    B per-message, C close-on-revoke, D per-message).
+  - GitHub `lab-work` pushed `995ef3f`; deep run launched with per-cell env gates.
+- **Error encountered & fix:** Step 50's duplicate-registration bug resolved before resume;
+  no data deleted or excluded. Deep run has no concurrent study jobs.
+- **Why it matters:** External validity is now strong: the same zombie behaviour and
+  mitigation response appear across four different Spring Boot WebSocket architectures
+  (own raw WS, old STOMP, modern raw WS, modern STOMP rooms), at study scale.
+
+### Step 52 — 2026-12-28 — Deep 30×120 s + 900 s run launched (script path-quoting fix)
+
+- **What was done (plain words):** First deep-run launch aborted before writing any row:
+  the unquoted `$R` command variable containing the space in `api auth` was word-split
+  (`can't open file '...Downloads/api'`). Replaced `$R` with a quoted `run_e3()` function,
+  syntax-checked, and relaunched. Verified `VERIFIED_APP_ENV: DPOP_ENABLED=false
+  WS_MODE=baseline` and `DEEP_A1_C1_BASELINE_30x120` active; zero partial/deep CSVs from
+  the failed launch.
+- **Exact files created/edited:** `scripts\study_deep_a.sh` (function `run_e3()` with quoted
+  paths), `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result:** `bash -n study_deep_a.sh` → SYNTAX_OK; relaunched 30×120 s
+  + 5×900 s deep run (~4.5 h) with per-cell env gates. No data affected.
+- **Error encountered & fix:** path word-splitting on space in `C:\Users\ashis\Downloads\api auth`
+  (fixed by quoting function arguments; same class of bug as earlier PowerShell path issues).
+- **Why it matters:** The deeper IEEE-oriented study is now running cleanly; results will
+  be appended as Step 53 and merged into `FINAL_RESULTS_28DEC.md` / `PAPER_DRAFT.md`.
+
+---
+
 ---
 
 ### Step 39 — 2026-12-27 — A1 (C1 baseline) COMPLETE — first study-scale results

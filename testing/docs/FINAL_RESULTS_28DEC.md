@@ -41,11 +41,13 @@ delivery, controls TC-01/02/06/07 PASS in C1 and C2 (Steps 29–31).
    0 messages in every run (below the 0.5 s measurement resolution — do not claim a timed
    zero). Periodic 5 s revalidation bounded delivery to a median 7 messages (2.76 s), giving
    a tunable window-vs-invasiveness point.
-4. **Replication:** Systems B (callicoder STOMP), C (gaofangyu raw WS), D (buildswitharpit
-   STOMP) replicated the censored baseline gap and 0.0 s mitigation response at **smoke scale**
-   (LAB_MANUAL Steps 20, 23, 25; F1–F4). Full study-scale B/C replication is **NOT run**
-   (Linux only has JDK 25; System C requires `--release 17`; System B needs JDK 17 build;
-   gate 28 Dec 18:00 for conditional replication not met). Disclose as pilot replication only.
+4. **Replication (study scale, 28 Dec, Steps 49–51):** Systems B (callicoder STOMP @2b708dd),
+   C (gaofangyu raw WS @157c19e), D (buildswitharpit STOMP @41cac1a) each ran **10 runs × 30 s**
+   baseline + **10 runs × 30 s** mitigation (lab issuer `sub=username` for B/C/D, disclosed):
+   baseline **55 messages (all censored ≥29.2 s)** on B, C, D (A = 54), mitigation **0 messages
+   (0.00 s)** on all four stacks. The zombie gap and its mitigation now replicate at study
+   scale across four independent Spring Boot WebSocket architectures, not just smoke.
+   Deep 30×120 s + 900 s long-arm study on System A in progress (Step 52).
 
 ## Reporting discipline
 - Censored survival as `≥29.2 s` / `≥119.4 s` (never exact); KM median "not reached" when

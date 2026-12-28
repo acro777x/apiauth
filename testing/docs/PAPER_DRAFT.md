@@ -110,8 +110,10 @@ not a physically timed zero.
 - Mitigations (once A3–A6 complete): close-on-revoke, per-message-check, periodic-check
   bound the zombie window; trade-off = per-message lookup cost vs window length (cost not
   benchmarked at scale — disclose).
-- Independent-stack replication (B/C/D): four stacks showed the same censored baseline gap
-  and 0.0 s mitigation response in smoke; study-scale replication conditional (Section 8).
+- Independent-stack replication (B/C/D): study-scale replication COMPLETE (Steps 49–51) —
+  10×30 s baseline on each yielded 55 messages (10/10 censored ≥29.2 s; A = 54) and 10×30 s
+  mitigation yielded 0 messages (0.00 s) on all four independent Spring Boot WebSocket
+  architectures. Lab issuer `sub=username` used for B/C/D (disclosed in Limitations).
 
 ## 8. Limitations and threats to validity
 1. Single replica, in-memory `jti` denylist: **revocation lost on app restart** (measured
@@ -125,6 +127,8 @@ not a physically timed zero.
 5. Headline counts are window-specific (30 s vs 120 s must not be compared directly);
    survival times are censored; ±0.5 s resolution at 2 msg/s.
 6. Scope cuts (Section 5); no load/throughput benchmark; no production generalization.
+   B/C/D replication used lab issuer (`sub=username`) to match their handshake lookup;
+   System A core comparison (RQ1/RQ2) used real Keycloak 26.0.1 throughout.
 7. Literature systematic review incomplete; unverified secondary numbers omitted.
 8. Supervisor and team written confirmation still pending (VERIFY.md).
 
