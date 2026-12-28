@@ -93,7 +93,10 @@ both configs, close-on-revoke mitigation → 0.0s. Three real bugs were found+fi
   stack (Postgres + Keycloak realm `lab` via `scripts/setup_keycloak.py` + System A app) ran
   with controls ALL PASS. Containers were left running (app :8080, Keycloak :8081).
 - **Redis** denylist (in-memory used; fine for 1 replica).
-- GitHub CI was configured and triggered on push (run #1 in progress at last check).
+- GitHub CI configured (`.github/workflows/ci.yml`: python-tests, java-build, adopted-build,
+  system-c-build JDK17, system-d-build JDK21); `gh auth setup-git` fixed Linux push 28 Dec,
+  branch `lab-work` pushed (commit `12ca12c`). Check Actions UI for run status — do not cite
+  unobserved CI passes.
 - Study-scale runs (100/30 trials, 120s cap) — smoke used ≤5 trials, 10s cap.
 
 ## 5. Word helper

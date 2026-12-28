@@ -1676,6 +1676,31 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   written confirmation, mirror sync (GitHub credentials), optional B/C replication if JDK 17
   becomes available, final manuscript formatting and references.
 
+### Step 47 — 2026-12-28 — Documentation consistency audit + GitHub `lab-work` branch push
+
+- **What was done (plain words):** Audited all MD files against the completed study and fixed
+  stale forward-looking claims: `README.md` ("No study-scale results yet"), `PAPER_DRAFT.md`
+  header ("A3–A6 in progress"), `ENVIRONMENT_EXPLAINED.md` ("CI in progress" → `gh auth
+  setup-git` + `lab-work` branch), `LAB_MANUAL.md` §3 snapshot/§5/§7/§10 (core study DONE),
+  and `reports/run-notes.md`. Created branch `lab-work` from `main` at `12ca12c` and pushed
+  it (`* [new branch] lab-work -> lab-work`); verified content diff was CRLF-only noise.
+  Listed all CSV files with exact row counts: 15 study CSVs (630 rows), 22 smoke CSVs
+  (local/gitignored), 7 quarantined CSVs in two `excluded-step*` folders.
+- **Exact files created/edited:** `README.md`, `docs\PAPER_DRAFT.md`,
+  `docs\ENVIRONMENT_EXPLAINED.md`, `docs\LAB_MANUAL.md` (this step + snapshot fixes),
+  `reports\run-notes.md`; GitHub branch `lab-work` pushed with all prior lab commits.
+- **Command / test + result:** `git checkout -b lab-work`, `git push -u origin lab-work` →
+  remote HEAD `12ca12c`; `git diff --ignore-cr-at-eol --stat -- testing` → empty (no content
+  drift from CRLF/LF). CSV inventory verified: study `data/raw/study-*.csv` 15 files/630 rows,
+  zero exclusions; quarantined `excluded-step40-500bug/` (2 files/150 rows) and
+  `excluded-step41-dpopfalse/` (5 files/332 rows) preserved, never used.
+- **Error encountered & fix:** Stale forward-looking statements left from 13/27 Dec in several
+  MDs — corrected in place while preserving historical step entries. `gh auth setup-git`
+  resolved the Linux GitHub push blocker (Step 46 note).
+- **Why it matters:** Every MD file now agrees with the measured state; the paper writer has
+  one consistent source, and all lab work lives on a dedicated `lab-work` branch for review
+  and submission.
+
 ---
 
 ### Step 39 — 2026-12-27 — A1 (C1 baseline) COMPLETE — first study-scale results
@@ -1723,7 +1748,7 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
 
 ---
 
-## 3. Current state snapshot (as of 27 Dec 2026, after Step 36)
+## 3. Current state snapshot (as of 28 Dec 2026, after Step 46)
 
 ### 3.1 Systems A–D
 
@@ -1801,7 +1826,10 @@ Do not duplicate the guide here; the essentials for reading this manual:
   on USER PATH (Step 28; new terminal required). Portable 3.9.9 in Temp still exists as fallback.
   System D needs JDK 21 (portable in Temp `tools-stomp1` locally; CI uses setup-java 21).
   `scripts\setup_local.ps1` recreates venv + portable Maven (Step 18).
-- **Lab issuer (smoke only):** `python tools\lab_issuer.py --port 18081` — stands in for Keycloak until VERIFY #1 is resolved.
+- **Keycloak (study, running):** `docker compose up -d` → app :8080, Keycloak :8081
+  (`KC_FEATURES=dpop`, issuer `http://keycloak:8080/realms/lab`, measured TTL 300 s),
+  Postgres :5432; re-initialize with `python scripts/setup_keycloak.py` after container recreate.
+  `tools/lab_issuer.py` (smoke only, any password) is NOT used for study data.
 - **Ports:** app A `:8080`, Keycloak `:8081`, Postgres `:5432`, lab issuer `:18081`, System B lab `:8082`,
   System C upstream default `:8083` but lab runs override `--server.port=18086` (Diagram 1 shows lab ports),
   System D lab `:18087`, System A periodic local-jar smoke `:18090`. `127.0.0.1` = this laptop.
@@ -1872,16 +1900,13 @@ snapshot table, and `README.md` status line if the honest status changed.
   lab issuer was smoke-only. Spring native DPoP remains `[VERIFY]` #2 — our manual RFC 9449
   `DpopProofFilter.java` is used and stated honestly. VERIFY #5 + cited numbers:
   literature subagent running 27 Dec (Step 38), cite only verified primaries.
-- [ ] **Scoped study-scale runs (paper data, Step 37 design — NOT the original 10.8 h grid).**
-  System A core ≈70 min: E1/E2 **100/cell** (C1+C2), E4 **30/cell**, E3 primary **20×30 s**
-  per config + **5×120 s** confirmatory per config, mitigations 20×30 s (close-on-revoke
-  C1/C2, per-message C1, periodic C1). Headline = post-revoke delivered COUNT at 2 msg/s;
-  survival time secondary with censoring (`≥30s`, `≥120s`, KM median if defined).
-  A1 (C1 baseline) running 27 Dec; A2 (C2 baseline), A3–A6 (mitigations) next.
-  Conditional B/C replication 10×30 s only if A core is green by 28 Dec 18:00; D pilot-only.
+- [x] **Scoped study-scale runs — DONE (Steps 39, 43, 45; `docs\FINAL_RESULTS_28DEC.md`).**
+  15 study CSVs / 630 rows, zero exclusions: E1/E2 100/cell C1+C2, E1 wrong-key 50,
+  E4 30/cell, E3 20×30 s + 5×120 s config, close-on-revoke 20×30 s C1+C2,
+  per-message 20×30 s C1, periodic 10×30 s C1. All env gates verified
+  (`VERIFIED_APP_ENV`); controls TC-01/02/06/07 PASS in C1+C2. Conditional B/C
+  study replication NOT run (JDK 17 absent on Linux; pilot replication only).
   Disclosed cuts: full 30×120 s grid, 900 s long arm, E5, E6 study, B/C DPoP arm.
-  Controls (TC-01/02/06/07) already PASS in C1+C2 (Steps 29–31). Fairness manifest
-  regenerated per study session (`scripts\fairness_manifest.py`); TTL = **300 s** measured.
 - [x] **27 Dec 2026 fallback gate (DECISIONS ⑩) — DONE: GATE = YES (Steps 36–37).**
   C2 genuinely validates proofs (cnf bound on KC, controls C1+C2 ALL PASS, TC-07 PASS,
   E2 C1 5/5 vs C2 0/5) → continue the C1-vs-C2 paper; no Fallback A/B. Written in
@@ -2268,7 +2293,7 @@ flowchart LR
 | **Threat model** | `DECISIONS.md` ⑧ (E3 actor = revoked user's own socket), `README.md` (RQ1 vs RQ2, never conflate), `client/lab_common.py` (success rule) | Diagram 2 + Diagram 3 | State Design A (non-browser headers) honestly; browsers cannot set handshake headers (`DECISIONS.md` ①, Validity #1) |
 | **System** | `docs/SYSTEM_FACTS.md`, `DECISIONS.md` ②③④, `adopted/README.md` + `adopted/system-c/ATTRIBUTION.md` + `adopted/system-d/ATTRIBUTION.md` (patch lists), `app/src/main/java/com/lab/apiauth/**` (12 classes), `adopted/CANDIDATE_MATRIX.md` | Diagram 1 (architecture) + Diagram 5 (B/C/D modifications) | Pin commits everywhere: B `2b708dd…`, C `157c19e…`, D `41cac1a…` (`UPSTREAM_PIN.txt` files); B upstream has no LICENSE (fetch-don't-vendor) |
 | **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (**measured Keycloak TTL 300 s, Step 37** — NOT 30 min; 120 s primary / 30 s scoped cap, 2 msg/s = ±0.5 s, four modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 PASS (Steps 30–31)** — still record per-run status in the fairness manifest (effective expiry = exp+~60s skew); same TTL/host/workload C1 vs C2 |
-| **Results** | Study CSVs (to be generated in `data/raw/`, currently only `smoke-*.csv` gitignored) via `scripts/analyze_results.py`; smoke values in §8.1 above for pilot paragraph only | **Kaplan–Meier survival curves** per system×config×mode from study E3 CSVs (`survival_seconds` + `censored` columns); **Wilson replay charts** (k/n + 95% CI) for E1/E2/E6 from study CSVs; E4 delay median/IQR | Smoke n=1 vs study 100/30 — never mix denominators; censored = `≥120s`, never exact; **lab issuer is smoke-only** (Keycloak = VERIFY #1); **D has no DPoP arm** (Bearer replication only, DECISIONS ⑫) |
+| **Results** | `docs\FINAL_RESULTS_28DEC.md` + `data\raw\study-*.csv` (15 CSVs / 630 rows) via `scripts\analyze_results.py`; smoke values in §8.1 for pilot paragraph only | **Kaplan–Meier survival curves** per system×config×mode from study E3 CSVs (`survival_seconds` + `censored` columns); **Wilson replay charts** (k/n + 95% CI) for E1/E2/E6 from study CSVs; E4 delay median/IQR | Smoke n=1 vs study 100/30 — never mix denominators; censored = `≥120s`, never exact; **lab issuer is smoke-only** (Keycloak = VERIFY #1); **D has no DPoP arm** (Bearer replication only, DECISIONS ⑫) |
 | **Discussion** | Findings F1–F8 above; `DECISIONS.md` ⑨ (mitigation trade-off), ⑩ (27 Dec gate / Fallback A), `adopted/CANDIDATE_MATRIX.md` (adoption limits, F8) | Diagram 4 (candidate funnel) | Mitigation cost (per-message latency) is unmeasured at scale — do not invent numbers; STOMP close-on-revoke is reject-at-next-SEND/frame analogue, state it |
 | **Limitations** | `VERIFY.md` (all 5 items until closed), `docs/ENVIRONMENT_EXPLAINED.md` §4 (in-memory denylist, lab issuer), `DECISIONS.md` ①②⑦ (Design A, raw-WS preference, htu decision), LAB_MANUAL Steps 24–25 (D: no DPoP arm, JDK 21, default-secret override note), Step 32 (denylist lost on restart) | None | List honestly: lab issuer vs Keycloak, single-replica in-memory denylist **lost on app restart (Step 32 probe: replay 200 after restart)**, non-browser Design A, D Bearer-only, B old Boot 2.5.5 stack, effective expiry = exp+~60s validator skew (Step 30) |
 | **Appendix** | `adopted/UPSTREAM_PIN.txt`, `adopted/system-c/UPSTREAM_PIN.txt` + `ATTRIBUTION.md`, `adopted/system-d/UPSTREAM_PIN.txt` + `ATTRIBUTION.md`, `environment/manifest.json`, `docs/LITERATURE_VERIFY.md` (search log to complete) | Full smoke table (§8.1) + study tables (k/n, Wilson CIs, KM medians) | State exclusions (e.g. 3 DER-bug C2 rows, LAB_MANUAL Step 8); smoke CSVs are gitignored/local — study CSVs + `analyze_results.py` output must be archived with the paper |

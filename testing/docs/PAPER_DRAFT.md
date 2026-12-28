@@ -1,7 +1,7 @@
 # The Zombie Token: WebSocket Revocation Survival After JWT Revocation — C1 Bearer vs C2 DPoP
 
 **Author:** Ashish Kumar · **Status:** draft assembled 28 Dec 2026 from verified study CSVs
-(A1 + A2 complete; A3–A6 mitigations in progress) · **Deadline:** 31 Dec 2026
+(all core study batches A1 + A2 + A3–A6 COMPLETE: 15 CSVs / 630 rows) · **Deadline:** 31 Dec 2026
 **Evidence rule:** every number in this draft traces to `data/raw/study-*.csv` analyzed by
 `scripts/analyze_results.py`; unverified literature claims are excluded (see
 `docs/LITERATURE_SEARCH_LOG.md`). Do not insert A3–A6 or replication numbers until their

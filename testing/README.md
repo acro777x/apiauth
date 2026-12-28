@@ -32,9 +32,16 @@ api auth/
   reports/      run-notes.md
 ```
 
-## Status (honest, 13 Dec 2026)
-- ✅ 9/9 Python tests pass (DPoP client, Wilson, Kaplan–Meier). `mvn package` **BUILD SUCCESS**
-  (portable Maven 3.9.9 + JDK 17; this machine has no system Maven/Docker).
+## Status (honest, 28 Dec 2026 — CORE STUDY COMPLETE)
+- ✅ **System A core study DONE: 15 study CSVs / 630 rows, zero exclusions** (`data/raw/study-*.csv`).
+  Keycloak 26.0.1 (`KC_FEATURES=dpop`, measured TTL 300 s), 27 Dec gate = YES.
+  **RQ1:** C1 100/100 vs C2 0/100 (HTTP + WS handshake, Wilson 96.3–100% vs 0–3.7%).
+  **RQ2:** baseline post-revoke delivered counts C1 54/215, C2 55/218 (30 s / 120 s caps,
+  all censored); HTTP revocation 0.01 s. **Mitigations:** close-on-revoke & per-message 0 msgs
+  (0.00 s), periodic 5 s median 7 msgs (2.76 s). See `docs/FINAL_RESULTS_28DEC.md` and
+  `docs/PAPER_DRAFT.md`. Full step log: `docs/LAB_MANUAL.md` (Steps 1–46).
+- ✅ 9/9 Python tests pass (DPoP client, Wilson, Kaplan–Meier). `mvn package` **BUILD SUCCESS**.
+  System Maven 3.9.11 + Docker Desktop 4.102.0 installed (13 Dec, Step 28).
 - ✅ **Live smoke run** (lab issuer `tools/lab_issuer.py` — smoke only, not the study issuer):
   TC-01/02/06 PASS in C1 and C2, TC-07 PASS via `scripts/tc07_expired_token.py` (past exp+60s skew);
   E1 stolen bearer 5/5 vs C2 token-only 0/5; E6 proof-replay w/cache 0/3;
@@ -48,8 +55,10 @@ api auth/
 - ✅ **Systems C+D adopted & smoke-verified** (13 Dec): C gaofangyu raw-WS (MIT) C1 ≥9.0s /
   C2 ≥8.978s censored, close 0.0s; D buildswitharpit STOMP (MIT, JDK21) baseline ≥8.999s
   censored, per-message 0.0s. Four independent replications. Full step log: `docs/LAB_MANUAL.md`.
-- ⛔ No study-scale results yet (100/30-trial runs, Keycloak decision VERIFY #1/#2, real-app
-  inspection VERIFY #3/#4 all pending). All blueprint numbers remain hypotheses.
+- ⛔ Remaining before 31 Dec: supervisor/team written confirmation (`VERIFY.md`); B/C/D
+  replication remains **smoke/pilot only** (4 independent stacks, n=1–2, 10 s cap — JDK 17
+  unavailable on Linux for study-scale B/C builds); literature systematic review incomplete
+  (`docs/LITERATURE_SEARCH_LOG.md` — "60%", "8–9%", CVE-2026-41707 excluded as unverified).
 - No Spring Boot repo was present in `Downloads/` (no `pom.xml`/`build.gradle` to depth 3),
   so `app/` is a fresh implementation of the blueprint design, not the team's original app.
 
