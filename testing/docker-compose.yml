@@ -10,7 +10,9 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_FEATURES: ${KC_FEATURES:-dpop}
       # Issuer URL must match what BOTH the app container and host-side clients see in tokens.
-      KC_HOSTNAME: ${KC_HOSTNAME:-http://host.docker.internal:8081}
+      # Portable issuer inside compose network (Linux + Windows): both app container
+      # and host clients (via hosts file entry "127.0.0.1 keycloak") see identical iss.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://keycloak:8080}
     ports:
       - "8081:8080"
     healthcheck:
@@ -39,13 +41,17 @@ services:
     profiles: ["redis"]   # optional: denylist can run in-memory (single replica, per blueprint)
 
   app:
+    # Linux Docker has no host.docker.internal DNS by default; host-gateway works
+    # on Linux and Windows Docker Desktop alike (Step 40 fix, 28 Dec).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build: ./app
     environment:
       # C1 bearer (default): DPOP_ENABLED=false. Switch to true for C2 — NOTHING ELSE should change.
       DPOP_ENABLED: ${DPOP_ENABLED:-false}
       WS_MODE: ${WS_MODE:-baseline}
-      JWT_ISSUER: ${JWT_ISSUER:-http://host.docker.internal:8081/realms/lab}
-      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://host.docker.internal:8081/realms/lab/protocol/openid-connect/certs}
+      JWT_ISSUER: ${JWT_ISSUER:-http://keycloak:8080/realms/lab}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/lab/protocol/openid-connect/certs}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-api-auth}
     ports:
       - "8080:8080"

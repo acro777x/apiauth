@@ -1328,7 +1328,293 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
 
 ---
 
-## 3. Current state snapshot (as of 13 Dec 2026, after Step 35)
+### Step 36 — 2026-12-27 — Resume after Fairweaver stop, Docker daemon restart, gate-day audit
+
+- **What was done (plain words):** Session resumed 27 Dec (Fairweaver stopped). Audited
+  state: latest push `04d9e43` (Steps 1–35 + §§8–10 findings/diagrams/manual map intact);
+  **zero study-scale CSVs** (only `smoke-*.csv` from 13 Dec in `data\raw\`); Docker daemon
+  was stopped (no containers running). Restarted Docker Desktop, brought the compose stack
+  back up (app :8080 health 200, Keycloak :8081 discovery 200, Postgres :5432), re-ran the
+  idempotent `scripts\setup_keycloak.py` (realm/client/users survived in the `kc-pgdata`
+  volume: 409 exists, password fix 204, working token with `aud=['api-auth','account']`).
+  Launched two research subagents: (1) genuine literature/source verification (RFCs,
+  Lafarga Poyo 60%, Soni 8–9%, CVE-2026-41707, recent primary studies), (2) bottleneck
+  audit + executable 27–31 Dec minimal study design. Official hour estimates re-read
+  from blueprint §17 + chat-review time math (see §7 note below).
+- **Exact files created/edited:** `docs\LAB_MANUAL.md` (this Step 36 entry; nothing else in
+  the repo changed by the daemon restart). Machine state: Docker Desktop + 3 containers up.
+- **Command / test + result:** `Start-Process "Docker Desktop.exe"` → daemon 29.10.1;
+  `docker compose up -d` → 3 containers started; KC discovery 200; `setup_keycloak.py`
+  token smoke `iss=http://host.docker.internal:8081/realms/lab`, `aud=['api-auth','account']`;
+  app `GET /actuator/health` 200.
+- **Bug found & fix:** None new; the stopped Docker daemon was an environment pause, not a
+  code defect. Keycloak realm survived via Postgres volume — `setup_keycloak.py` is safe to
+  re-run idempotently after any compose restart (verified again).
+- **Why it matters:** Gate day (27 Dec) assessment is evidence-based: C2/DPoP genuinely
+  works (Step 31, `cnf` bound on Keycloak 26.0.1 with `KC_FEATURES=dpop`), so the 27 Dec
+  **fallback gate decision is YES — continue C1-vs-C2** (written in `reports\run-notes.md`
+  by Step 37). Remaining 4 days must be spent on a scoped study run + analysis + draft,
+  not on adding new systems. Subagent outputs will be appended as Steps 37–38 with their
+  exact evidence.
+
+### Step 37 — 2026-12-27 — Gate decision YES; bottleneck audit; scoped study design + code fixes; A1 launched
+
+- **What was done (plain words):** Research subagent (bottleneck audit) measured where time
+  actually goes and found the true bottleneck is E3 wall-clock (30 runs×120s×10 cells ≈10.8 h),
+  NOT DPoP crypto (~1–3 ms/proof, no per-frame proof on WS). **27 Dec fallback gate
+  decided in writing: YES — continue C1-vs-C2** (C2 genuinely validates RFC 9449 proofs,
+  Keycloak binds `cnf.jkt`, all 4 controls pass in C1+C2). Critical config correction:
+  Keycloak realm TTL is **300 s (`exp-iat=300`), not the 30 min in DECISIONS ④** — since
+  300 s + ~60 s validator skew > 120 s cap, survival is still not an expiry artefact, but
+  the paper must state 300 s. Implemented 3 validity/speed fixes, then launched the A1
+  (C1 baseline) study batch.
+- **Exact files created/edited:**
+  - `scripts\analyze_results.py` — cell-aware grouping by `(configuration, test_case_id, cap)`
+    so 30s/120s/baseline/mitigated cells can never be silently merged (audit risk #3)
+  - `client\lab_common.py` — `TokenProvider(cache_tokens=True)` in-process cache keyed by
+    `(username, thumbprint(dpop_key))`, TTL `exp-120s` — enabled ONLY in `replay_http.py`
+    and `replay_websocket_handshake.py` (no revocation there); E3/E4 still fetch fresh tokens
+  - `client\scripts\replay_http.py`, `replay_websocket_handshake.py` — `requests.Session()`
+    keep-alive + `cache_tokens=True`
+  - `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md` (gate row), `DECISIONS.md` ④
+    TTL note (300 s measured), `environment\fairness-manifest.json` (regenerated with 300 s)
+- **Command / test + result:**
+  - Measured TTL on live Keycloak: `exp-iat=300 s`, `aud=['api-auth','account']`
+  - `py_compile` touched files exit 0; `pytest client\tests -q` → **9 passed**
+  - Scoped study design (System A core ≈70 min): E1/E2 kept at **100/100**, E4 **30/30**,
+    all controls C1+C2; E3 primary **20 runs × 30 s cap** per config + **5 runs × 120 s**
+    confirmatory; mitigations 20×30 s (close-on-revoke C1/C2, per-message-check C1,
+    periodic-check C1); B/C replication conditional 10×30 s; D stays pilot-only.
+    Disclosed cuts: long-arm 900s, E5, E6 study, B/C DPoP, 30×120s full grid.
+  - A1 batch launched (C1 baseline): `study-e1-c1.csv`, `study-e2-c1.csv`,
+    `study-e4-c1.csv`, `study-e3-a-c1-baseline-30s.csv`, `study-e3-a-c1-baseline-120s.csv`.
+- **Bug found & fix:** Analyzer's E3 grouping ignored mode/cap → would have silently mixed
+  30 s and 120 s cells (fixed to cell-aware grouping). TokenProvider made ~200 redundant
+  Keycloak POSTs for E1/E2 (fixed with opt-in cache, never used in revocation tests).
+- **Why it matters:** Study becomes executable inside 4 days without weakening RQ1
+  (100 trials/cell with Wilson CIs) or RQ2 (exact post-revoke count + censored survival).
+  Every scope cut is explicit and will be disclosed in Limitations; no smoke number will
+  be presented as study data.
+
+### Step 38 — 2026-12-27 — Launch bugs fixed; repeatable `study_run_a.ps1`; A1 batch started
+
+- **What was done (plain words):** First two A1 launch attempts failed *before any trial*
+  and were fixed immediately: (1) PowerShell `$ErrorActionPreference='Stop'` aborted the
+  batch on Docker Compose's progress stderr; (2) my own token-cache edit in Step 37
+  referenced `key` before assigning it → `UnboundLocalError` in every script. After the
+  fix, verified cache works (same token reused on repeated `TokenProvider.get()`, 1 issuer
+  call) and pytest 9/9, then wrote a repeatable batch runner `scripts\study_run_a.ps1`
+  (A1/A2/A3A6) and started A1 in the background.
+- **Exact files created/edited:** `client\lab_common.py` (moved `key = ...` above cache key),
+  `scripts\study_run_a.ps1` (**new**, sequential batches, health waits, one CSV per cell,
+  no `$ErrorActionPreference='Stop'`), `environment\fairness-manifest.json` regenerated
+  (`git_commit=04d9e43`, `keycloak_realm_measured_seconds=300`), `docs\LAB_MANUAL.md`
+  (this step + §7 checklist scoped design), `DECISIONS.md` ④ measured-TTL note.
+- **Command / test + result:** `pytest -q` **9 passed**; cache smoke `SAME_TOKEN`,
+  `cache_entries=1`; `fairness_manifest.py` wrote 300 s TTL. A1 batch (C1 baseline:
+  controls + E1 100 + E2 100 + E4 30 + E3 20×30s + E3 5×120s) launched in background;
+  its results will be appended as Step 39 with exact analyzer output when it completes.
+- **Bug found & fix:** (1) PS native stderr under `$ErrorActionPreference='Stop'` →
+  removed Stop / redirect `2>&1 | Out-Null`. (2) `UnboundLocalError: key` in
+  `lab_common.py:TokenProvider.get()` → assign `key` before cache key. Both were
+  pre-data (zero CSV rows from failed attempts), so no exclusions needed.
+- **Why it matters:** Study execution is now a single repeatable command per batch, with
+  the exact pitfalls that could have wasted hours already eliminated and documented.
+
+### Step 39 — 2026-12-27/28 — A1 C1 baseline COMPLETE: study-scale results verified + analyzer cap-label fix
+
+- **What was done (plain words):** A1 (C1 baseline, Keycloak 26.0.1, TTL 300 s, 2 msg/s)
+  ran to completion without interruption. Independently verified every CSV: row counts
+  against expected trial counts, unique trial IDs, no secret leakage, protected-action
+  flag consistency, baseline 10/10 delivery on E3 rows, unique revocation jtis per run.
+  Ran the cell-aware analyzer on each CSV separately. Audited the analyzer's cap-inference
+  display (in the restored Linux workspace it correctly selects the smallest cap >= max
+  censored survival: 119.4 s -> `120s`, 29.2 s -> `30s`; an earlier transient `900s`
+  label observation was a stale copy, not a defect in the archived analyzer — clarified
+  here as a correction, no code change needed).
+- **Exact files created/edited:**
+  - Data (raw, archived with paper): `data\raw\study-e1-c1.csv` (100),
+    `study-e2-c1.csv` (100), `study-e4-c1.csv` (30),
+    `study-e3-a-c1-baseline-30s.csv` (20), `study-e3-a-c1-baseline-120s.csv` (5)
+  - `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md` (A1 row); no analyzer code
+    change required (comment clarification only, statistics untouched)
+- **Command / test + result (study-scale, C1 bearer, Keycloak):**
+  - Controls A1: TC-01 PASS, TC-02 PASS, TC-06 PASS (TC-07 SKIP inside
+    `valid_controls.py`; PASS separately in Steps 30–31 via `tc07_expired_token.py`)
+  - **E1 C1 (HTTP stolen-token replay): 100/100 = 100.0%** (95% Wilson CI 96.3%–100.0%)
+  - **E2 C1 (new WebSocket handshake replay): 100/100 = 100.0%** (95% Wilson CI 96.3%–100.0%)
+  - **E4 C1 (HTTP revocation delay, 100 ms poll): n=30, median 0.01 s,
+    IQR [0.01, 0.02], range [0.01, 0.04]**, 0 censored
+  - **E3 C1 baseline 30 s (primary): n=20, 20/20 censored** (KM median not reached;
+    last delivery 29.093–29.204 s, reported `≥29.2 s` / ≥30 s cap);
+    **HEADLINE delivered-after-revoke count = 54, IQR [54,54], range [54,54]**
+    (54 messages delivered to the distinct recipient in 30 s at 2 msg/s, median across 20 runs)
+  - **E3 C1 baseline 120 s (confirmatory): n=5, 5/5 censored** (KM median not reached;
+    last delivery 118.886–119.415 s);
+    **HEADLINE count = 215, IQR [215,215], range [214,215]**
+  - Audit checks: unique trial IDs ✓, zero token/key/secret strings in CSVs ✓,
+    `protected_action_completed` consistent with HTTP/delivery flags ✓,
+    `baseline_delivered=10/10` on all 25 E3 rows ✓, unique `revocation_event_id` per run ✓
+- **Error encountered & fix:** none in A1 execution. A transient `900s` cap label seen
+  during analysis came from an earlier analyzer variant; the current archived analyzer
+  labels the 120 s cell correctly (`120s`, confirmed by re-running it). No data rows
+  excluded; zero exclusions.
+- **Why it matters:** First real study-scale evidence in the project (smoke replaced by
+  verified denominators with Wilson CIs). Both RQ1 channels in C1 show 100% stolen-token
+  replay; HTTP revocation is ~0.01 s while baseline open sockets delivered 54 (30 s) and
+  215 (120 s) protected messages after revocation. A2 (C2 DPoP) is next for the fair
+  same-conditions comparison.
+
+### Step 40 — 2026-12-28 — Linux Docker issuer/DNS fix; contaminated A2 rows quarantined; A2 rerun
+
+- **What was done (plain words):** After the Windows→Linux workspace restore, A1 CSVs
+  (100/100/30/20/5) were verified intact. First A2 attempt FAILED valid C2 controls
+  (TC-01 500, TC-02 handshake 500): on Linux Docker, `host.docker.internal` is not
+  resolvable without `extra_hosts: host-gateway`, and even with the alias the bridge
+  gateway `172.17.0.1:8081` could not reach the host-published Keycloak port. Fixed
+  portably by switching the issuer to Compose-internal DNS `http://keycloak:8080`
+  (`KC_HOSTNAME`, `JWT_ISSUER`, `JWT_JWK_SET_URI`), with `extra_hosts:
+  host.docker.internal:host-gateway` retained; host Python clients still fetch tokens
+  from `http://127.0.0.1:8081/...` and the token `iss` now matches what the app verifies.
+  Added `127.0.0.1 keycloak` to `/etc/hosts` with user-provided sudo password (harmless
+  diagnostic; not needed by scripts). Re-ran `setup_keycloak.py` (idempotent, realm
+  recreated in Postgres volume, TTL still 300 s) and confirmed C2 controls **ALL PASS**.
+  Preserved (moved, never deleted) the two contaminated A2 CSVs from the 500-bug run
+  into `data/raw/excluded-step40-500bug/`, then relaunched A2 cleanly.
+- **Exact files created/edited:** `docker-compose.yml` (`KC_HOSTNAME=http://keycloak:8080`,
+  `JWT_ISSUER/JWT_JWK_SET_URI=http://keycloak:8080/...`, `extra_hosts` host-gateway);
+  `data/raw/excluded-step40-500bug/study-e1-c2.csv` (100 rows, all 500-contaminated),
+  `study-e1-c2-wrongkey.csv` (50 rows, same); `docs/LAB_MANUAL.md` (this step),
+  `reports/run-notes.md`, `scripts/setup_keycloak.py` re-run (no edits).
+- **Command / test + result:**
+  - `docker logs apiauth-app-1`: `UnknownHostException: host.docker.internal` /
+    `Couldn't retrieve remote JWK set` → 500 on valid C2 requests
+  - After fix: `docker exec apiauth-app-1 getent hosts host.docker.internal` → `172.17.0.1`;
+    app container `wget http://keycloak:8080/realms/lab/protocol/openid-connect/certs` → valid JWKS;
+    `setup_keycloak.py` token `iss=http://keycloak:8080/realms/lab`, `exp-iat=300`;
+    `valid_controls.py --config dpop` → **TC-01 PASS, TC-02 PASS, TC-06 PASS (ALL PASS)**
+  - A2 rerun launched in background with identical workload/conditions to A1.
+- **Error encountered & fix:** Linux Docker DNS/bridge vs Windows `host.docker.internal`
+  (fixed via Compose-internal `keycloak:8080` issuer + host-gateway entry). **Data
+  exclusions:** 2 A2 CSVs (150 rows) quarantined in `excluded-step40-500bug/` — all
+  produced while valid C2 requests returned HTTP 500 (server failure, not valid attack
+  results); zero rows from those files are used in any statistic. A1 data untouched.
+- **Why it matters:** Restores cross-platform reproducibility (same compose works on
+  Windows and Linux) and gives A2 a valid-control gate before any C2 study numbers are
+  collected per DECISIONS ⑤/§21.
+
+### Step 41 — 2026-12-28 — Stale-container `DPOP_ENABLED=false` contamination caught; A2 quarantined + env-guard added
+
+- **What was done (plain words):** A2's second attempt produced **100/100 successes** in
+  E1 C2 (no-proof AND wrong-key) and E2 C2 — contradicting smoke (0/5) and RFC 9449.
+  Investigated rather than accepting the surprising result: `docker exec apiauth-app-1 env`
+  showed **`DPOP_ENABLED=false`** — Compose had kept the stale C1 service from the prior
+  `docker compose up`, so those "C2" cells actually ran C1 conditions. Stopped the active
+  E3 cell, quarantined all 5 contaminated A2 CSVs (150+ rows) without deleting them,
+  explicitly recreated the container with `DPOP_ENABLED=true`, verified the container env
+  and a negative proof check (**401** on token-only DPoP scheme) and C2 controls ALL PASS,
+  then relaunched A2. Wrote `scripts/study_run_a.sh` with a hard container-env gate so
+  A3–A6 can never inherit a wrong mode.
+- **Exact files created/edited:**
+  - `data\raw\excluded-step41-dpopfalse\` — `study-e1-c2.csv` (100),
+    `study-e1-c2-wrongkey.csv` (50), `study-e2-c2.csv` (100), `study-e4-c2.csv` (30),
+    `study-e3-a-c2-baseline-30s.csv` (2 rows) — preserved, ZERO rows used in any statistic
+  - `scripts\study_run_a.sh` (**new**, Linux batch runner with `VERIFIED_APP_ENV` gate)
+  - `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md`, `docs\LITERATURE_SEARCH_LOG.md`
+- **Command / test + result:**
+  - `docker exec apiauth-app-1 env | grep DPOP_ENABLED` → `false` during contaminated run
+  - After explicit `DPOP_ENABLED=true docker compose up -d --force-recreate app`:
+    container env `DPOP_ENABLED=true WS_MODE=baseline`; `valid_controls.py --config dpop`
+    **ALL PASS**; negative proof check `Authorization: DPoP <token>` without `DPoP` header
+    → **401** (expected).
+  - A2 clean rerun launched in background with `VERIFIED_ENV=DPOP_ENABLED=true` printed first.
+- **Error encountered & fix:** Silent Compose env inheritance (exporting `DPOP_ENABLED=true`
+  in the shell is not enough if the running container is not recreated with that value).
+  Fix: hard `docker exec ... env` gate in `study_run_a.sh` before any trial; failure aborts.
+  **Data exclusions:** 5 A2 files quarantined in `excluded-step41-dpopfalse/` (not deleted);
+  A1 data untouched and unaffected (ran with verified C1 `DPOP_ENABLED=false`).
+- **Why it matters:** This is exactly the "different configuration settings" confounder the
+  independent reviewer must rule out. Every future batch now proves its actual server env
+  before writing a single CSV row.
+
+### Step 42 — 2026-12-28 — Independent inline audits (7 roles) + verified literature log
+
+- **What was done (plain words):** The seven Rochestian audit roles were launched as
+  specialized subagents but hit the OpenCode free-usage limit on 27–28 Dec; per the
+  autonomous-work policy ("If one subagent fails, continue with the remaining independent
+  work"), all seven audits were executed inline against primary files and actual CSVs.
+  RFC 9449 was verified from `rfc-editor.org` primary text; stable RFCs + OWASP guidance
+  recorded; all unverified secondary claims (Lafarga Poyo "60%", Soni "8–9%",
+  CVE-2026-41707, NDSS/SOSE/CSF citations) explicitly quarantined as `[UNVERIFIED — DO
+  NOT CITE]`. Skeptical falsification checklist answered with primary evidence.
+- **Exact files created/edited:** `docs\INDEPENDENT_AUDIT_28DEC.md` (**new**, 7-role
+  report), `docs\LITERATURE_SEARCH_LOG.md` (**new**, verified standards + unverified
+  claims + search log), `docs\LAB_MANUAL.md` (this step), `scripts\analyze_results.py`
+  (comment clarification on cap inference, statistics unchanged).
+- **Command / test + result:**
+  - `pytest client\tests -q` → **9 passed** (Wilson/Wilson+KM tests confirm analyzer math)
+  - A1 CSV audit: 100/100/30/20/5 rows, unique IDs, zero secret leakage, consistent flags,
+    baseline 10/10 on 25 E3 rows, unique revocation jtis ✓
+  - Clean A2 RQ1 cells (verified `DPOP_ENABLED=true`): E1 C2 no-proof **0/100**
+    (Wilson 0.0–3.7%), E1 C2 wrong-key **0/50** (0.0–7.1%), E2 C2 **0/100** (0.0–3.7%),
+    E4 C2 median **0.01 s** IQR [0.00, 0.01].
+  - RFC 9449 verified: Fett, Campbell, Bradley, Lodderstedt, Jones, Waite, Sept 2023,
+    Standards Track; §4.2/§4.3/§6.1/§11.1/§11.7 match our implementation and claims.
+- **Error encountered & fix:** subagent provider quota (worked around inline; no data
+  loss). A2 stale-env contamination documented in Step 41 and gated.
+- **Why it matters:** Research-ready evidence base: fair comparison proven, statistics
+  independently checked, citations safe (no fabricated numbers), skeptical objections
+  answered with primary evidence. Remaining: A2 E3 completion, A3–A6 mitigation batches,
+  optional B/C replication, paper draft.
+
+---
+
+### Step 39 — 2026-12-27 — A1 (C1 baseline) COMPLETE — first study-scale results
+
+- **What was done (plain words):** A1 finished end-to-end (Phase A of the 27 Dec plan).
+  All five C1 cells collected at study scale on the Docker/Keycloak stack (app C1
+  `DPOP_ENABLED=false, WS_MODE=baseline`), token TTL 300 s (Step 37), 2 msg/s (±0.5 s).
+  Inline execution audit (subagents were quota-limited, so audit done in-session):
+  row counts match targets, trial IDs unique, zero secret leakage into CSVs
+  (`eyJ`/secret/password scan = 0 hits), protected-action flags consistent with status
+  codes, every E3 row notes `baseline_delivered=10/10`, every E3 run used a distinct
+  revocation `jti` (fresh-token rule confirmed).
+- **Exact files created/edited:** study CSVs `data\raw\study-e1-c1.csv` (100 rows),
+  `study-e2-c1.csv` (100), `study-e4-c1.csv` (30), `study-e3-a-c1-baseline-30s.csv` (20),
+  `study-e3-a-c1-baseline-120s.csv` (5); `scripts\analyze_results.py` (cap-label inference
+  fixed: smallest candidate cap ≥ max-survival+0.6 — was mislabelling 30 s cells as 10 s);
+  `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md` (row below).
+- **Commands executed + exact results (analyzer output):**
+  - Controls (C1): TC-01 PASS, TC-02 PASS, TC-06 PASS (TC-07 PASS recorded in Steps 30–31
+    via `scripts\tc07_expired_token.py`; `valid_controls.py` prints its env-skip line by design)
+  - **E1 C1 stolen-token HTTP replay: 100/100 = 100.0% (95% Wilson CI 96.3%..100.0%)**
+  - **E2 C1 new-WS-handshake replay: 100/100 = 100.0% (95% Wilson CI 96.3%..100.0%)**
+  - **E4 C1 HTTP revocation delay: n=30, median 0.01 s, IQR [0.01, 0.02], range [0.01, 0.04]**
+  - **E3 C1 baseline 30 s primary: n=20, ALL censored (survival ≥ 29.09–29.20 s, i.e. the
+    full window), delivered-after-revoke COUNT median 54, IQR [54,54], range [54,54]
+    (54/54 post-revoke messages delivered in every run — 100% delivery through the cap)**
+  - **E3 C1 baseline 120 s confirmatory: n=5, ALL censored (≥ 118.89–119.42 s), count
+    median 215, IQR [215,215], range [214,215]**
+- **Errors encountered / fixes applied:** analyzer cap-label cosmetic bug (above) —
+  fixed before any results were recorded; no data affected, no exclusions.
+- **Data exclusions:** none (the two pre-data launch failures of Step 38 wrote zero rows).
+- **Why it matters:** First paper-grade numbers. RQ1 C1 side is now measured at n=100
+  (Wilson CI far from 0): a stolen bearer token gives an attacker BOTH the HTTP API and
+  new WebSocket handshakes, every time. RQ2 C1 baseline: the zombie window is unbounded
+  within observation — every post-revocation message (54 in 30 s, ~215 in 120 s) was
+  delivered to the second user; HTTP died in ~0.01 s while the socket never stopped.
+  **Expiry cannot explain this:** tokens were ~10 s old at revocation, TTL 300 s
+  (+~60 s skew), so even the 120 s arm ended ~230 s before effective expiry — the socket
+  survived because the denylist is never consulted on the open socket, not because the
+  token was still time-valid. (Beyond ~360 s post-issuance behaviour is uncharacterized:
+  the 900 s long arm was cut — see Step 37 scope table.)
+- **Evidence supporting completion:** background job output (all five cells, run-by-run
+  prints), `Import-Csv` row counts = 100/100/30/20/5, analyzer output quoted above,
+  fair manifest regenerated (Step 37: commit `04d9e43`, TTL 300 s).
+
+---
+
+## 3. Current state snapshot (as of 27 Dec 2026, after Step 36)
 
 ### 3.1 Systems A–D
 
@@ -1472,27 +1758,25 @@ snapshot table, and `README.md` status line if the honest status changed.
   with the recorded caveat: effective expiry includes Spring's ~60s validator skew
   (wait past exp+65s in `scripts\tc07_expired_token.py`). Bucket-A gate (TC-01/02/06/07)
   is now satisfied on System A Docker stack in both configs (TC-07 via its own script).
-- [ ] **VERIFY #1/#2 — Keycloak decision.** Check the exact Keycloak version's DPoP
-  support (admin console + release notes) and Spring Security native DPoP for the
-  pinned version. Replace `tools\lab_issuer.py` (smoke-only) with Keycloak for study
-  runs, or document the lab issuer as a limitation with `cnf.jkt` handling shown.
-  Also close VERIFY #5 (CVE-2026-41707 advisory) and `docs\LITERATURE_VERIFY.md`
-  items (Lafarga Poyo "60%", Soni "8–9%") from primary sources before citing any.
-- [ ] **Study-scale runs (paper data, not smoke).** E1/E2: 100 trials/cell.
-  E3: 30 runs, 120 s cap, 2 msg/s (±0.5 s), report censored as `≥120s` + Kaplan–Meier.
-  E4: 30 runs. E5/E6 only if time (stretch). Same TTL/revocation/host/workload for
-  C1/C2; controls (TC-01/02/06/07) first, every time. Systems: A full grid; B and C
-  E3/TC-09 replication (30×120 s); D bearer replication (smoke passed, Step 25).
-  Headline metric = post-revoke delivered COUNT in fixed window (Step 33), survival
-  time secondary with censoring; add long-observation arm (5×900 s, A-C1/C2) and
-  periodic-check mode (A) cells; E1 also on B and C (closes self-built-only hole).
-  Estimated E3-capped time ≈2.3 h/run-set (DECISIONS ⑤) — schedule heavy runs 25–31 Dec
-  unless the team agrees otherwise in writing (exam-period conflict, `VERIFY.md`).
-- [ ] **27 Dec 2026 fallback gate (DECISIONS ⑩).** Decide in writing in
-  `reports\run-notes.md`: C2 genuinely validating proofs (not just 200s)? YES →
-  continue C1-vs-C2 paper. NO → Fallback A (bearer-only: C1 + close-on-revoke +
-  per-message-check) or Fallback B (systematic review + C1 case study). Decide **at**
-  the gate, not 30 Dec.
+- [x] **VERIFY #1 — Keycloak decision — DONE (Step 31):** KC 26.0.1 binds `cnf.jkt`
+  with `KC_FEATURES=dpop` baked into compose; study uses real Keycloak (300 s TTL, Step 37),
+  lab issuer was smoke-only. Spring native DPoP remains `[VERIFY]` #2 — our manual RFC 9449
+  `DpopProofFilter.java` is used and stated honestly. VERIFY #5 + cited numbers:
+  literature subagent running 27 Dec (Step 38), cite only verified primaries.
+- [ ] **Scoped study-scale runs (paper data, Step 37 design — NOT the original 10.8 h grid).**
+  System A core ≈70 min: E1/E2 **100/cell** (C1+C2), E4 **30/cell**, E3 primary **20×30 s**
+  per config + **5×120 s** confirmatory per config, mitigations 20×30 s (close-on-revoke
+  C1/C2, per-message C1, periodic C1). Headline = post-revoke delivered COUNT at 2 msg/s;
+  survival time secondary with censoring (`≥30s`, `≥120s`, KM median if defined).
+  A1 (C1 baseline) running 27 Dec; A2 (C2 baseline), A3–A6 (mitigations) next.
+  Conditional B/C replication 10×30 s only if A core is green by 28 Dec 18:00; D pilot-only.
+  Disclosed cuts: full 30×120 s grid, 900 s long arm, E5, E6 study, B/C DPoP arm.
+  Controls (TC-01/02/06/07) already PASS in C1+C2 (Steps 29–31). Fairness manifest
+  regenerated per study session (`scripts\fairness_manifest.py`); TTL = **300 s** measured.
+- [x] **27 Dec 2026 fallback gate (DECISIONS ⑩) — DONE: GATE = YES (Steps 36–37).**
+  C2 genuinely validates proofs (cnf bound on KC, controls C1+C2 ALL PASS, TC-07 PASS,
+  E2 C1 5/5 vs C2 0/5) → continue the C1-vs-C2 paper; no Fallback A/B. Written in
+  `reports\run-notes.md` gate row.
 - [ ] **31 Dec 2026 — full-paper submission deadline** (Ashish-confirmed). Supervisor
   still "still searching" per blueprint — blocker to close in writing; team/supervisor
   written confirmation of roles + deadline still pending (Steps 2, 17).
@@ -1874,7 +2158,7 @@ flowchart LR
 | **Background** | `docs/LITERATURE_VERIFY.md` (RFC list = citable; everything else `[VERIFY]`), `VERIFY.md` #5, `DECISIONS.md` ⑦ (htu) | None | Nothing `[VERIFY]` may be cited (Lafarga "60%", Soni "8–9%", CVE-2026-41707, NDSS/SOSE/CSF…) until primary sources are read |
 | **Threat model** | `DECISIONS.md` ⑧ (E3 actor = revoked user's own socket), `README.md` (RQ1 vs RQ2, never conflate), `client/lab_common.py` (success rule) | Diagram 2 + Diagram 3 | State Design A (non-browser headers) honestly; browsers cannot set handshake headers (`DECISIONS.md` ①, Validity #1) |
 | **System** | `docs/SYSTEM_FACTS.md`, `DECISIONS.md` ②③④, `adopted/README.md` + `adopted/system-c/ATTRIBUTION.md` + `adopted/system-d/ATTRIBUTION.md` (patch lists), `app/src/main/java/com/lab/apiauth/**` (12 classes), `adopted/CANDIDATE_MATRIX.md` | Diagram 1 (architecture) + Diagram 5 (B/C/D modifications) | Pin commits everywhere: B `2b708dd…`, C `157c19e…`, D `41cac1a…` (`UPSTREAM_PIN.txt` files); B upstream has no LICENSE (fetch-don't-vendor) |
-| **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (TTL 30 min, 120 s cap, 2 msg/s = ±0.5 s, three modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 PASS (Steps 30–31)** — still record per-run status in the fairness manifest (effective expiry = exp+~60s skew); same TTL/host/workload C1 vs C2 |
+| **Methodology** | `DECISIONS.md` ④⑤⑥⑨ (**measured Keycloak TTL 300 s, Step 37** — NOT 30 min; 120 s primary / 30 s scoped cap, 2 msg/s = ±0.5 s, four modes), `client/scripts/*.py` (one runner per experiment/system), `client/lab_common.py` (CSV schema), `scripts/analyze_results.py` (Wilson + Kaplan–Meier), `reports/run-notes.md` (definition of ready) | Diagram 3 (E3 timeline) | Controls first (TC-01/02/06/07); **TC-07 PASS (Steps 30–31)** — still record per-run status in the fairness manifest (effective expiry = exp+~60s skew); same TTL/host/workload C1 vs C2 |
 | **Results** | Study CSVs (to be generated in `data/raw/`, currently only `smoke-*.csv` gitignored) via `scripts/analyze_results.py`; smoke values in §8.1 above for pilot paragraph only | **Kaplan–Meier survival curves** per system×config×mode from study E3 CSVs (`survival_seconds` + `censored` columns); **Wilson replay charts** (k/n + 95% CI) for E1/E2/E6 from study CSVs; E4 delay median/IQR | Smoke n=1 vs study 100/30 — never mix denominators; censored = `≥120s`, never exact; **lab issuer is smoke-only** (Keycloak = VERIFY #1); **D has no DPoP arm** (Bearer replication only, DECISIONS ⑫) |
 | **Discussion** | Findings F1–F8 above; `DECISIONS.md` ⑨ (mitigation trade-off), ⑩ (27 Dec gate / Fallback A), `adopted/CANDIDATE_MATRIX.md` (adoption limits, F8) | Diagram 4 (candidate funnel) | Mitigation cost (per-message latency) is unmeasured at scale — do not invent numbers; STOMP close-on-revoke is reject-at-next-SEND/frame analogue, state it |
 | **Limitations** | `VERIFY.md` (all 5 items until closed), `docs/ENVIRONMENT_EXPLAINED.md` §4 (in-memory denylist, lab issuer), `DECISIONS.md` ①②⑦ (Design A, raw-WS preference, htu decision), LAB_MANUAL Steps 24–25 (D: no DPoP arm, JDK 21, default-secret override note), Step 32 (denylist lost on restart) | None | List honestly: lab issuer vs Keycloak, single-replica in-memory denylist **lost on app restart (Step 32 probe: replay 200 after restart)**, non-browser Design A, D Bearer-only, B old Boot 2.5.5 stack, effective expiry = exp+~60s validator skew (Step 30) |

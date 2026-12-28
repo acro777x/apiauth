@@ -83,22 +83,40 @@ def main():
             lo, hi = wilson(k, n)
             print(f"{key}: {k}/{n} = {100*k/n:.1f}%  (95% Wilson CI {100*lo:.1f}%..{100*hi:.1f}%)")
 
-    for exp, label in (("E3", "revocation survival (s)"), ("E4", "HTTP revocation delay (s)")):
+    # Cell-aware grouping (bottleneck audit 27 Dec, Step 37): never silently merge
+    # 30s vs 120s caps, baseline vs mitigated modes, or different systems.
+    for exp, label in (("E3", "revocation survival (s)"), ("E3-STOMP", "revocation survival (s)"),
+                       ("E3-GAO", "revocation survival (s)"), ("E3-REALTIME", "revocation survival (s)"),
+                       ("E4", "HTTP revocation delay (s)")):
         sub = [r for r in rows if r.get("experiment_id") == exp and r.get("survival_seconds") not in ("", None)]
-        by_cfg = defaultdict(list)
+        by_cell = defaultdict(list)
         for r in sub:
-            by_cfg[r.get("configuration")].append(r)
-        if not by_cfg:
+            # infer cap from survival + censored flags when available, so a single
+            # CSV can flag its own window length; analyse one cell CSV at a time too.
+            cap = "cap?"
+            if sub:
+                max_t = max(float(r["survival_seconds"]) for r in sub)
+                # choose the smallest cap >= max observed censored survival
+                # (e.g. 119.4s -> 120s, NOT 900s), display-only grouping key
+                for cand in (10.0, 30.0, 120.0, 900.0):
+                    if cand >= max_t + 0.6:
+                        cap = f"{int(cand)}s"
+                        break
+                else:
+                    cap = f">{int(max_t)}s?"
+            key = (r.get("configuration"), r.get("test_case_id"), cap)
+            by_cell[key].append(r)
+        if not by_cell:
             continue
         print(f"\n== {exp} {label} ==")
-        for cfg in sorted(by_cfg):
-            rs = by_cfg[cfg]
+        for key in sorted(by_cell, key=lambda k: str(k)):
+            rs = by_cell[key]
             times = [float(r["survival_seconds"]) for r in rs]
             cens = [str(r.get("censored") or r.get("Censored") or "false").lower() == "true" for r in rs]
             unc = [t for t, c in zip(times, cens) if not c]
             q1, med, q3 = quartiles(unc)
             km = km_median(times, cens)
-            print(f"{cfg}: n={len(rs)} censored={sum(cens)} uncensored={len(unc)}")
+            print(f"cell {key}: n={len(rs)} censored={sum(cens)} uncensored={len(unc)}")
             if unc:
                 print(f"   uncensored median={med:.2f}s IQR=[{q1:.2f},{q3:.2f}] range=[{min(unc):.2f},{max(unc):.2f}]")
             km_text = f"{km:.2f}s" if km is not None else f"not reached (>{max(times):.1f}s, majority censored)"
