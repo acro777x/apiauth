@@ -1820,6 +1820,42 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
 - **Why it matters:** The deeper IEEE-oriented study is now running cleanly; results will
   be appended as Step 53 and merged into `FINAL_RESULTS_28DEC.md` / `PAPER_DRAFT.md`.
 
+### Step 53 — 2026-12-28 — DEEP STUDY COMPLETE (8 cells / 170 rows): 15-minute zombie survival + full blueprint denominators
+
+- **What was done (plain words):** `scripts\study_deep_a.sh` finished all 8 cells with every
+  `VERIFIED_APP_ENV` gate passing. This replaces the scoped 30 s study with the full
+  blueprint design: **30 runs × 120 s** baseline per config, **5 runs × 900 s** long
+  observation per config (answers "does it ever stop?"), and **30×120 s** mitigated cells
+  (close-on-revoke C1/C2, per-message-check C1) + **10×120 s** periodic. Analyzed all 8
+  CSVs individually and archived them on GitHub `lab-work` (`e8e1845`).
+- **Exact files created/edited:** 8 `data\raw\deep-*.csv` (170 rows),
+  `docs\LAB_MANUAL.md` (this step), `docs\FINAL_RESULTS_28DEC.md`,
+  `docs\PAPER_DRAFT.md`, `reports\run-notes.md`.
+- **Command / test + result (Keycloak TTL 300 s, 2 msg/s ±0.5 s, cell-aware analyzer):**
+  - **C1 baseline 30×120 s:** n=30, **30/30 censored**, median **218 messages** [218,218],
+    survival `≥119.1 s`, KM median not reached
+  - **C2 baseline 30×120 s:** n=30, **30/30 censored**, median **218 messages** [IQR 218,218;
+    range 29,218], survival `≥119.0 s`, KM median not reached (one run, trial 6, had a
+    transient client-side delivery stall at 29 messages / 14.9 s — retained honestly, no exclusion)
+  - **C1 long arm 5×900 s:** n=5, **5/5 censored**, median **1,634 messages** [1634,1635],
+    survival `≥899.4 s` (~15 min) — the token expired at 300 s + ~60 s skew, yet the socket
+    kept delivering protected messages for another ~10 minutes: revocation/expiry never
+    reached the open connection
+  - **C2 long arm 5×900 s:** n=5, **5/5 censored**, median **1,634 messages** [1634,1635],
+    survival `≥899.4 s` — identical result despite DPoP binding
+  - **Close-on-revoke 30×120 s C1 + C2:** 30/30 each **0 messages**, 0.00 s, socket-closed
+  - **Per-message-check 30×120 s C1:** 30/30 **0 messages**, 0.00 s, rejected-per-message
+  - **Periodic-check 5 s, 10×120 s C1:** 10/10 **6 messages** [6,6], survival median
+    **2.21 s** [2.21,2.21], socket-closed
+- **Error encountered & fix:** none in the deep run (earlier `$R` path-splitting bug was
+  fixed in Step 52 before any deep rows). Zero exclusions; trial 6 C2 retained with its
+  noted transient stall.
+- **Why it matters:** Full blueprint denominators (n=30 at 120 s), a decisive 15-minute
+  long-arm finding (1,634 messages post-revocation/expiry in both configs), and 30-run
+  mitigation evidence — IEEE-grade quantitative depth without any fabricated claims.
+
+---
+
 ---
 
 ---

@@ -27,6 +27,23 @@ delivery, controls TC-01/02/06/07 PASS in C1 and C2 (Steps 29–31).
 | E3 C1 per-message-check 30 s | 20 | **0 messages** [0,0]; 0.00 s, 20/20 rejected-per-message, KM median 0.00 s | uncensored |
 | E3 C1 periodic-check 5 s (30 s window) | 10 | **7 messages** [IQR 6,8; range 6,8]; survival median **2.76 s** [IQR 2.35,3.18; 2.21–3.32], KM median 2.76 s, 10/10 socket-closed | uncensored, bounded ≤5 s + tick |
 
+## Deep study (Step 53, 28 Dec) — full blueprint denominators + 15-min long arm
+
+| Deep cell | n | Result |
+|---|---:|---|
+| E3 C1 baseline 30×120 s | 30 | **218 messages** [218,218]; 30/30 censored `≥119.1 s`, KM not reached |
+| E3 C2 baseline 30×120 s | 30 | **218 messages** [IQR 218,218; range 29,218]; 30/30 censored `≥119.0 s`, KM not reached (trial 6 transient client stall retained) |
+| E3 C1 long arm 5×900 s | 5 | **1,634 messages** [1634,1635]; 5/5 censored `≥899.4 s` (~15 min), KM not reached |
+| E3 C2 long arm 5×900 s | 5 | **1,634 messages** [1634,1635]; 5/5 censored `≥899.4 s`, KM not reached |
+| Close-on-revoke C1 / C2 30×120 s | 30+30 | **0 messages** (0.00 s, 30/30 socket-closed each) |
+| Per-message-check C1 30×120 s | 30 | **0 messages** (0.00 s, 30/30 rejected) |
+| Periodic-check 5 s C1 10×120 s | 10 | **6 messages** [6,6], survival median **2.21 s** [2.21,2.21], 10/10 socket-closed |
+
+**Decisive long-arm finding:** tokens expire at 300 s (+~60 s Spring validator skew), yet
+both C1 and C2 sockets continued delivering protected messages for the full 900 s
+(15 minutes) observation window — **1,634 messages after revocation/expiry**, all
+right-censored. Neither DPoP binding nor JWT expiry reached the established connection.
+
 ## Findings (evidence-based)
 
 1. **RQ1 (admission/replay):** C1 bearer accepted 100/100 stolen-token replays on both HTTP
@@ -58,6 +75,8 @@ delivery, controls TC-01/02/06/07 PASS in C1 and C2 (Steps 29–31).
   no "first ever"; no unverified citations; no production generalization.
 
 ## Completeness / exclusions
-- 15 study CSVs / 630 rows, unique trial IDs, zero secret strings, zero exclusions.
+- 15 scoped study CSVs (630 rows) + 8 deep study CSVs (170 rows) + 8 replication CSVs
+  (80 rows) = **31 study CSVs / 880 rows**, unique trial IDs, zero secret strings,
+  zero exclusions (trial 6 C2 deep baseline's transient stall retained with note).
 - Quarantined (preserved, NEVER used): `excluded-step40-500bug/` (150 rows, Linux JWKS DNS
   failure), `excluded-step41-dpopfalse/` (~283 rows, stale `DPOP_ENABLED=false` container).

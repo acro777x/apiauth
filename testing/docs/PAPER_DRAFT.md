@@ -25,12 +25,15 @@ were denied in a median **0.01 s** in both configs (n=30 each), yet already-open
 delivering protected messages to a distinct second user: C1 delivered a median of **54** (30 s
 window, n=20) and **215** (120 s window, n=5) messages after revocation; C2 delivered **55** and
 **218** respectively. All survival times were right-censored at the observation cap (Kaplan–Meier
-median not reached). Three mitigations were measured: close-on-revoke (C1/C2, n=20 each) and per-message
-denylist re-check (C1, n=20) reduced post-revocation delivery to **0 messages** in all
-runs; periodic 5 s revalidation (C1, n=10) bounded delivery to a median **7 messages**
-(survival median 2.76 s). We conclude that DPoP closes the admission/replay gap but does not
-by itself terminate or re-authorize an established WebSocket; explicit socket lifecycle
-controls are required.
+median not reached). In the deep study (full blueprint denominators, n=30 per 120 s cell), C1 and C2 both
+delivered a median **218 messages** in 120 s (30/30 right-censored each). A 15-minute
+long-observation arm (n=5 per config) showed **1,634 messages** delivered after
+revocation/token expiry in both configs (5/5 right-censored at ≥899.4 s). Three mitigations
+were measured at the same scale: close-on-revoke (C1/C2, n=30 each) and per-message denylist
+re-check (C1, n=30) reduced delivery to **0 messages** in all runs; periodic 5 s
+revalidation (C1, n=10) bounded delivery to **6 messages** (survival 2.21 s). We conclude
+that DPoP closes the admission/replay gap but does not by itself terminate or re-authorize
+an established WebSocket; explicit socket lifecycle controls are required.
 
 ## 1. Introduction
 - Bearer token theft/replay; DPoP sender-constraining (RFC 9449 §2).
@@ -94,6 +97,16 @@ controls are required.
 | E3 close-on-revoke 30 s (n=20) | **0 messages** [0,0]; 0.00 s (20/20 socket-closed) | **0 messages** [0,0]; 0.00 s (20/20 socket-closed) |
 | E3 per-message-check 30 s (n=20) | **0 messages** [0,0]; 0.00 s (20/20 rejected) | — |
 | E3 periodic-check 5 s, 30 s window (n=10) | **7 messages** [IQR 6,8]; survival median **2.76 s** [2.35, 3.18] (10/10 socket-closed) | — |
+
+**Deep study (Step 53, full blueprint denominators, 120 s + 900 s caps):**
+
+| Deep cell | C1 bearer | C2 DPoP |
+|---|---|---|
+| E3 30×120 s baseline | **218 messages** [218,218]; 30/30 censored `≥119.1 s` | **218 messages** [218,218; range 29,218]; 30/30 censored `≥119.0 s` |
+| E3 5×900 s long arm | **1,634 messages** [1634,1635]; 5/5 censored `≥899.4 s` | **1,634 messages** [1634,1635]; 5/5 censored `≥899.4 s` |
+| Close-on-revoke 30×120 s | **0 messages** (0.00 s, 30/30 socket-closed) | **0 messages** (0.00 s, 30/30 socket-closed) |
+| Per-message-check 30×120 s | **0 messages** (0.00 s, 30/30 rejected) | — |
+| Periodic-check 5 s, 10×120 s | **6 messages** [6,6]; survival median **2.21 s** | — |
 
 Key reading: C2's Wilson interval for replay (0–3.7%) and C1's (96.3–100%) do not overlap;
 post-revocation delivered counts in baseline C1 and C2 are nearly identical at both caps
