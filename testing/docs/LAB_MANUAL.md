@@ -1854,6 +1854,26 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   long-arm finding (1,634 messages post-revocation/expiry in both configs), and 30-run
   mitigation evidence — IEEE-grade quantitative depth without any fabricated claims.
 
+### Step 54 — 2026-12-28 — READMEs rewritten as complete file map + reading guide
+
+- **What was done (plain words):** Ashish asked that all MD files on branch `lab-work` be
+  properly updated and that the README document where every file is and how to read it.
+  Root `README.md` and `testing/README.md` were still from 13 Dec (stale "no study-scale
+  results", "B/C/D pilot only", "Steps 1–46"). Rewrote both as the 28 Dec complete state:
+  key measured results, reading order (LAB_MANUAL → FINAL_RESULTS → PAPER_DRAFT → audits),
+  full file-by-file map of all docs/scripts/CSVs/systems, quick-start commands (Windows +
+  Linux), and remaining blockers.
+- **Exact files created/edited:** `README.md` (repo root), `testing/README.md`,
+  `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md`.
+- **Command / test + result:** No code/data changed; 29 study CSVs / 860 rows unchanged;
+  pytest 9/9 from Step 53 still current. Both READMEs now state deep results (218 @120 s,
+  1,634 @900 s), four-system replication, and exact locations of quarantined/smoke CSVs.
+- **Error encountered & fix:** Stale forward-looking claims in both READMEs (13 Dec state)
+  → rewritten completely, historical manual steps untouched.
+- **Why it matters:** Anyone opening `lab-work` can now see the whole project's status,
+  every file's location and purpose, the exact reading order for the paper, and how to
+  reproduce — no contradictory documents remain.
+
 ---
 
 ---
