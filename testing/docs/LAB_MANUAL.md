@@ -1567,6 +1567,115 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   answered with primary evidence. Remaining: A2 E3 completion, A3–A6 mitigation batches,
   optional B/C replication, paper draft.
 
+### Step 43 — 2026-12-28 — A2 C2 baseline COMPLETE: study-scale RQ1+RQ2 comparison verified
+
+- **What was done (plain words):** Clean A2 (verified `DPOP_ENABLED=true` inside the app
+  container before every trial) finished all 7 cells. Verified CSV integrity (unique trial
+  IDs, zero secret leakage, controls ALL PASS prior to data) and ran the cell-aware
+  analyzer on each CSV separately.
+- **Exact files created/edited:** `data\raw\study-e1-c2.csv` (100),
+  `study-e1-c2-wrongkey.csv` (50), `study-e2-c2.csv` (100), `study-e4-c2.csv` (30),
+  `study-e3-a-c2-baseline-30s.csv` (20), `study-e3-a-c2-baseline-120s.csv` (5);
+  `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md` (A2 row). Zero exclusions.
+- **Command / test + result (study-scale, C2 DPoP, Keycloak 300 s TTL):**
+  - Controls C2: TC-01 PASS, TC-02 PASS, TC-06 PASS (TC-07 PASS in Steps 30–31)
+  - **E1 C2 no-proof: 0/100 = 0.0%** (95% Wilson CI 0.0%–3.7%)
+  - **E1 C2 wrong-key: 0/50 = 0.0%** (95% Wilson CI 0.0%–7.1%)
+  - **E2 C2 new WS handshake: 0/100 = 0.0%** (95% Wilson CI 0.0%–3.7%)
+  - **E4 C2 HTTP revocation delay: n=30, median 0.01 s, IQR [0.00, 0.01], range [0.00, 0.01]**
+  - **E3 C2 baseline 30 s: n=20, 20/20 censored** (KM median not reached, last delivery
+    29.181–29.220 s → `≥29.2 s`); **HEADLINE count = 55, IQR [55,55], range [55,55]**
+  - **E3 C2 baseline 120 s: n=5, 5/5 censored** (KM median not reached, last delivery
+    118.918–118.972 s → `≥119.0 s`); **HEADLINE count = 218, IQR [218,218], range [218,218]**
+  - CSV audit: unique trial IDs ✓, zero secret leakage ✓, 10/10 baseline delivery on all
+    25 E3 rows ✓, unique revocation jtis ✓. All contaminated earlier A2 files quarantined
+    (Steps 40–41), zero rows used here.
+- **Why it matters:** The central RQ1/RQ2 split is now measured at study scale on the same
+  app/host/TTL/workload: DPoP eliminates stolen-token replay on HTTP and new WS handshakes
+  (C1 100/100 vs C2 0/100, non-overlapping Wilson CIs), yet DPoP-bound open sockets still
+  deliver 55 (30 s) / 218 (120 s) protected messages after revocation, similar to C1's
+  54 / 215. Mitigations (A3–A6) are next.
+
+### Step 44 — 2026-12-28 — Paper draft assembled from verified A1/A2 study data
+
+- **What was done (plain words):** Wrote `docs\PAPER_DRAFT.md` using ONLY verified A1/A2
+  study numbers and verified primary standards (RFC 9449 etc. per
+  `docs\LITERATURE_SEARCH_LOG.md`). Mitigation results table explicitly left pending A3–A6;
+  no fabricated citations, significance claims, or survival medians. Includes abstract,
+  introduction, background, threat model, system design, methodology, results, discussion,
+  limitations, conclusion, references.
+- **Exact files created/edited:** `docs\PAPER_DRAFT.md` (**new**), `reports\run-notes.md`
+  (A2 completion + A3–A6 launched rows), `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result:** A3–A6 env-guarded runner confirmed
+  `VERIFIED_APP_ENV: WS_MODE=close-on-revoke DPOP_ENABLED=false` and started writing
+  `study-e3-a-c1-closeonrevoke-30s.csv`. No paper numbers changed by this step.
+- **Error encountered & fix:** None in draft; GitHub push on Linux still blocked by missing
+  credentials (local commit `cf3eaa4` intact, documented in run-notes).
+- **Why it matters:** Paper writing started before the deadline with a fully traceable
+  evidence chain; final results tables can be populated directly from A3–A6 analyzer output
+  when those batches finish.
+
+### Step 45 — 2026-12-28 — A3–A6 mitigations COMPLETE: full System A core study finished (15 CSVs / 630 rows)
+
+- **What was done (plain words):** `scripts\study_run_a.sh A3A6` ran all four mitigation
+  cells sequentially, each proving its actual server env via `VERIFIED_APP_ENV` before any
+  trial. Analyzed every cell separately with the cell-aware analyzer and verified row counts
+  and integrity. System A core study (A1+A2+A3A6) is now **complete** with 15 study CSVs
+  (630 rows) and zero exclusions in the study set.
+- **Exact files created/edited:** `data\raw\study-e3-a-c1-closeonrevoke-30s.csv` (20),
+  `study-e3-a-c2-closeonrevoke-30s.csv` (20), `study-e3-a-c1-permessage-30s.csv` (20),
+  `study-e3-a-c1-periodic-30s.csv` (10); `docs\PAPER_DRAFT.md` (final results table filled),
+  `docs\LAB_MANUAL.md` (this step), `reports\run-notes.md`, `scripts\study_run_a.sh`
+  (executable bit set).
+- **Command / test + result (all 30 s window, Keycloak TTL 300 s, 2 msg/s):**
+  - `VERIFIED_APP_ENV` gates observed: `close-on-revoke DPOP_ENABLED=false`,
+    `close-on-revoke DPOP_ENABLED=true`, `per-message-check DPOP_ENABLED=false`,
+    `periodic-check DPOP_ENABLED=false` (WS_PERIODIC_SECONDS=5) ✓
+  - **close-on-revoke C1 (n=20):** 0/20 post-revoke deliveries, **median count 0** [0,0],
+    survival 0.00 s (20/20 socket-closed, uncensored, KM median 0.00 s)
+  - **close-on-revoke C2 (n=20):** 0/20 deliveries, **median count 0** [0,0],
+    survival 0.00 s (20/20 socket-closed, uncensored)
+  - **per-message-check C1 (n=20):** 0/20 deliveries, **median count 0** [0,0],
+    survival 0.00 s (20/20 rejected-per-message, uncensored)
+  - **periodic-check C1, N=5 s (n=10):** **median count 7** [IQR 6,8; range 6,8],
+    survival median **2.76 s** [IQR 2.35, 3.18; range 2.21, 3.32] (10/10 socket-closed,
+    uncensored, KM median 2.76 s) — bounded window as designed (≤5 s + scan/tick),
+    contrasted with 54 messages / ≥29.2 s baseline (30 s cap).
+  - Complete study CSV row counts: E1 C1 100, E1 C2 100, E1 C2 wrong-key 50, E2 C1 100,
+    E2 C2 100, E4 C1 30, E4 C2 30, E3 C1 30s 20, E3 C1 120s 5, E3 C2 30s 20,
+    E3 C2 120s 5, close-on-revoke C1/C2 20+20, per-message C1 20, periodic C1 10 = **630 rows**.
+- **Error encountered & fix:** none in A3–A6; env-guard design from Step 41 prevented any
+  config drift. No exclusions; all quarantined files remain in `excluded-step40-*` and
+  `excluded-step41-*` (never mixed with study CSVs).
+- **Why it matters:** The paper now has a complete, fair, reproducible core result:
+  DPoP closes RQ1 (stolen-token replay), neither baseline config closes RQ2 (zombie
+  messages), and three explicit mitigation modes reduce post-revocation delivery from
+  54–55 (30 s) / 215–218 (120 s) to 0 (close/per-message) or 7 (periodic 5 s).
+
+### Step 46 — 2026-12-28 — Final statistical report, paper draft completed, Phase D replication gate (not run)
+
+- **What was done (plain words):** Produced `docs\FINAL_RESULTS_28DEC.md` (complete evidence
+  table across all 15 study CSVs / 630 rows, zero exclusions, reporting discipline), filled
+  the final mitigation results into `docs\PAPER_DRAFT.md`, and evaluated the conditional
+  Phase D B/C replication gate: **not run** — Linux workspace has only JDK 25, System C
+  maven build fails with `release version 17 not supported`, System B also needs JDK 17;
+  per the gate rule, replication stays smoke/pilot-only and is disclosed honestly.
+- **Exact files created/edited:** `docs\FINAL_RESULTS_28DEC.md` (**new**),
+  `docs\PAPER_DRAFT.md` (abstract + results table completed), `reports\run-notes.md`,
+  `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result:** `mvn -B package -DskipTests` in `adopted/system-c/app`
+  → `BUILD FAILURE: release version 17 not supported` (JDK 25.0.4-ea only); no study data
+  affected, no CSVs deleted. Final CSV integrity: 15 study CSVs, 630 rows, unique trial IDs,
+  zero secret leakage, zero exclusions; quarantined step40/41 folders preserved separately.
+- **Error encountered & fix:** JDK version mismatch for conditional replication → did not
+  force a toolchain change or weaken validity; disclosed as a limitation. GitHub mirror push
+  still blocked on Linux (local commit `cf3eaa4` intact; needs PAT/`gh auth login`).
+- **Why it matters:** Paper-ready evidence chain is complete: RQ1/RQ2/mitigations fully
+  measured at study scale on System A; B/C/D independent-stack replication at pilot scale;
+  all scope cuts and exclusions transparent. Remaining before 31 Dec: supervisor/team
+  written confirmation, mirror sync (GitHub credentials), optional B/C replication if JDK 17
+  becomes available, final manuscript formatting and references.
+
 ---
 
 ### Step 39 — 2026-12-27 — A1 (C1 baseline) COMPLETE — first study-scale results
