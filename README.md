@@ -18,6 +18,7 @@ Research question: *After a user's access token is revoked, how long does an alr
 |---|---|
 | `README.md` | This file: status, file map, reading guide, quick start |
 | `.github/workflows/ci.yml` | CI jobs: pytest + compile-check, System A (JDK17), B/C (JDK17), D (JDK21) |
+| **`graphs/`** | **Publication figures outside `testing/`:** `fig1..fig5.{pdf,png}` data plots from study CSVs + `fig6..fig10.mmd` plain Mermaid sources; guide & captions in `testing/docs/PAPER_DIAGRAMS.md` |
 | `Nishant/`, `rajnish singh/`, `Katyayani /Papers/` | Teammates' paper corpus — **preserved untouched**; never stage their deletions |
 | **`testing/README.md`** | Lab-specific quick start and pointers |
 | **`testing/docs/LAB_MANUAL.md`** | **PRIMARY:** chronological Steps 1–53; §1 background, §2 step log, §3 snapshot, §4 repo map, §5 environment, §6 step template, §7 checklist, §8 findings F1–F11, §9 Mermaid diagrams, §10 paper-writer map |

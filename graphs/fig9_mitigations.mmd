@@ -1,0 +1,6 @@
+flowchart LR
+    REV[Revocation event] --> MODE{Server WebSocket mode}
+    MODE -->|baseline| B[no re-check: 218 msgs in 120 s]
+    MODE -->|periodic 5 s| P[timer re-check: 6 msgs, 2.21 s]
+    MODE -->|per-message| M[denylist check per frame: 0 msgs]
+    MODE -->|close-on-revoke| C[logout closes socket 4401: 0 msgs]

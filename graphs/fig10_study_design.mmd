@@ -1,0 +1,16 @@
+flowchart TD
+    subgraph A[System A: internal raw WebSocket]
+        A1[C1 vs C2: E1/E2 100 trials, E4 30 runs]
+        A2[30 x 120 s baseline and 5 x 900 s long arm]
+        A3[30 x 120 s mitigations, 10 x 120 s periodic]
+    end
+    subgraph BCD[Systems B, C, D: independent replications]
+        B1[B: callicoder STOMP @2b708dd]
+        B2[C: gaofangyu raw WS @157c19e]
+        B3[D: buildswitharpit STOMP @41cac1a]
+        B4[10 x 30 s baseline plus 10 x 30 s mitigation each]
+    end
+    A1 --> SYN[shared CSV schema and cell-wise analysis]
+    A2 --> SYN
+    A3 --> SYN
+    B4 --> SYN

@@ -1,0 +1,22 @@
+flowchart LR
+    ISS[Keycloak 26.0.1
+realm lab, TTL 300 s] -->|access token| HAR
+    subgraph HAR[Python harness]
+        V[victim client]
+        T[thief: token only]
+        R[recipient: second user]
+    end
+    subgraph SUT[Spring Boot resource server]
+        HTTP[HTTP GET /api/protected]
+        WS[WebSocket / STOMP]
+        DEN[jti denylist and socket registry]
+    end
+    V --> HTTP
+    V --> WS
+    T --> HTTP
+    T --> WS
+    R --> WS
+    HTTP --> DEN
+    WS --> DEN
+    DEN --> CSV[per-run CSV log]
+    CSV --> ANA[Wilson CI, Kaplan-Meier, delivered counts]

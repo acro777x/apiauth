@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant C as Client or thief
+    participant AS as Authorization server
+    participant RS as Resource server
+    Note over C,RS: C1 bearer
+    AS->>C: access token
+    C->>RS: Authorization Bearer token
+    RS->>C: protected action completed
+    Note over C,RS: C2 DPoP (RFC 9449)
+    C->>AS: token request with DPoP proof
+    AS->>C: access token with cnf.jkt
+    C->>RS: Authorization DPoP token plus proof
+    RS->>RS: check typ alg signature htm htu iat ath cnf.jkt jti
+    RS->>C: allow if proof valid
+    C->>RS: stolen token without private key
+    RS->>C: 401 reject

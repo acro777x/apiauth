@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant V as Victim socket
+    participant S as Server and denylist
+    participant R as Recipient socket
+    V->>R: 10 baseline messages
+    V->>S: POST logout -> denylist jti -> t_rev
+    loop 2 msg/s until cap or failure
+        V->>S: post-revoke message with unique ID
+        S->>R: forward message
+    end
+    Note over R: baseline: cap reached, right-censored
+    Note over S,V: mitigated: close 4401 or reject on denylist check

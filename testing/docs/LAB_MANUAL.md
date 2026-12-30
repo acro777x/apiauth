@@ -1897,6 +1897,31 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   empirical plots from real data plus clean IEEE-style protocol/architecture diagrams —
   ready for LaTeX insertion before the 31 Dec submission.
 
+### Step 56 — 2026-12-30 — Visual figure audit, fixes, plain Mermaid, and root `graphs/` folder
+
+- **What was done (plain words):** Ashish asked to visually verify the PDFs, fix incorrect
+  diagrams, move all graphs to a root-level `graphs/` folder (outside `testing/`), remove
+  the "AI-slop" look from Mermaid, then commit and push. Inspected all five PNGs: found
+  overlapping 0% labels and crowded x labels (Fig 1), colliding x labels (Fig 2), a
+  truncated y-axis and boxplot circle (Fig 3), an italic note overlapping the legend and
+  superposed C1/C2 curves (Fig 4), and a legend covering the D baseline label (Fig 5).
+  Rewrote `scripts\generate_figures.py` to fix every defect and output directly to
+  `graphs/`; visually re-inspected all five regenerated PNGs — clean. Rewrote Figures 6–10
+  as plain textbook-style Mermaid `.mmd` files in `graphs/` (no theme init blocks, no
+  `<br/>`, no decorative fills, no autonumber).
+- **Exact files created/edited:** `graphs\fig1..fig5.{pdf,png}` (10 files),
+  `graphs\fig6_architecture.mmd` … `graphs\fig10_study_design.mmd` (5 files),
+  `scripts\generate_figures.py`, `docs\PAPER_DIAGRAMS.md`, `README.md`,
+  `docs\LAB_MANUAL.md` (this step); old `testing\results\figures\*` removed from branch.
+- **Command / test + result:** `python3 scripts/generate_figures.py` → 5 clean PDF + 5 PNG
+  in `graphs/`; all 10 PNGs (5 before, 5 after) visually checked with the image reader.
+  Fig 3 now uses a full 0–1760 axis with individual run points + median; Fig 4 uses two
+  panels so the S(t)=1 curves never overprint; Fig 1 places percentage labels above CI caps.
+- **Error encountered & fix:** visual defects listed above, all corrected in code; no data
+  values changed (all from archived CSVs). Mermaid styling stripped to minimal academic form.
+- **Why it matters:** Figures are now defensible in an IEEE submission — correct, legible,
+  grayscale-safe, reproducible from CSVs, and stored in `graphs/` at repo root.
+
 ---
 
 ---
