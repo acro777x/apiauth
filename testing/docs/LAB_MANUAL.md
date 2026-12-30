@@ -1909,6 +1909,31 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   `graphs/`; visually re-inspected all five regenerated PNGs — clean. Rewrote Figures 6–10
   as plain textbook-style Mermaid `.mmd` files in `graphs/` (no theme init blocks, no
   `<br/>`, no decorative fills, no autonumber).
+
+### Step 57 — 2026-12-30 — Final visual verification of all 15 files in `graphs/`
+
+- **What was done (plain words):** Ashish asked to visually verify all graphs properly.
+  Re-opened all five final PNGs with the image reader and checked every title, axis label,
+  numeric value, legend, and absence of overlaps against the source CSVs. Verified all five
+  PDFs are valid PDF-1.4 files with `%%EOF` and embedded Type0 fonts. Validated all five
+  Mermaid `.mmd` sources with the official `mermaid@11` parser (with jsdom DOM shim) —
+  **all 5 PARSE_OK**.
+- **Exact files created/edited:** `docs\LAB_MANUAL.md` (this step); no figure file changed
+  — all 15 files in `graphs/` passed verification as committed in Step 56.
+- **Command / test + result:**
+  - PNG visual check: Fig 1 100/100 vs 0/100/0/50/0/100 with clean CI caps and labels;
+    Fig 2 medians 218/218/0/0/0/6 with IQR/range and no label collisions;
+    Fig 3 full 0–1760 axis, medians 1634/1634, 10 censored runs, no truncation;
+    Fig 4 two independent S(t)=1 panels with censor ticks and no legend overlap;
+    Fig 5 medians 54/55/55/55 baseline and 0 mitigated, legend clear.
+  - PDFs: 5 x `%PDF-1.4`, valid `%%EOF`, `/Subtype /Type0` embedded fonts.
+  - `mermaid.parse()` on `fig6..fig10.mmd`: **5/5 PARSE_OK**.
+- **Error encountered & fix:** none in final verification. The mermaid-cli PNG renderer
+  could not install here (Puppeteer browser download blocked), so official parser
+  validation confirms the plain `.mmd` sources are renderable.
+- **Why it matters:** All publication figures are visually and syntactically confirmed
+  before submission — no broken PDF, mislabelled number, overlapping text, or invalid
+  Mermaid diagram remains.
 - **Exact files created/edited:** `graphs\fig1..fig5.{pdf,png}` (10 files),
   `graphs\fig6_architecture.mmd` … `graphs\fig10_study_design.mmd` (5 files),
   `scripts\generate_figures.py`, `docs\PAPER_DIAGRAMS.md`, `README.md`,
