@@ -1874,6 +1874,29 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
   every file's location and purpose, the exact reading order for the paper, and how to
   reproduce — no contradictory documents remain.
 
+### Step 55 — 2026-12-30 — Publication-ready figures + Mermaid diagram set for the manuscript
+
+- **What was done (plain words):** Ashish asked for the best research-paper diagrams with
+  source code, clean academic look (not AI-generated style), properly documented in MD.
+  Created `docs\PAPER_DIAGRAMS.md` with **Figures 1–5** generated directly from the study
+  CSVs by `scripts\generate_figures.py` (vector PDF + 300 dpi PNG) and **Figures 6–10** as
+  clean monochrome/serif Mermaid system/protocol diagrams with full source code and
+  paper-ready captions. All lab-notebook wording ("smoke", "TBD", "gitignored") removed
+  from captions; every number traces to archived CSVs.
+- **Exact files created/edited:** `docs\PAPER_DIAGRAMS.md`, `scripts\generate_figures.py`,
+  `results\figures\fig1_replay_wilson.{pdf,png}`, `fig2_counts_120s.{pdf,png}`,
+  `fig3_long_arm_900s.{pdf,png}`, `fig4_km_baseline.{pdf,png}`,
+  `fig5_replication.{pdf,png}`, `docs\LAB_MANUAL.md` (this step).
+- **Command / test + result:** `python3 scripts/generate_figures.py` → 5 PDF + 5 PNG files
+  created (no hard-coded numbers; Wilson CIs, medians, IQR, KM curves, censoring ticks all
+  computed from `study-*.csv` / `deep-*.csv`). Fixed one matplotlib `yerr` shape error
+  (`(n,2,1)` → `(2,n)`) before final output.
+- **Error encountered & fix:** `ValueError: yerr shape (5,2,1)` in `fig_replay_wilson`
+  → transposed to `(2,n)`; all five figures then generated cleanly.
+- **Why it matters:** The manuscript now has a complete, reproducible figure package —
+  empirical plots from real data plus clean IEEE-style protocol/architecture diagrams —
+  ready for LaTeX insertion before the 31 Dec submission.
+
 ---
 
 ---
