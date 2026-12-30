@@ -1934,6 +1934,32 @@ TC-07 SKIP unless `LAB_EXPIRED_TOKEN` is set — use `tc07_expired_token.py` as 
 - **Why it matters:** All publication figures are visually and syntactically confirmed
   before submission — no broken PDF, mislabelled number, overlapping text, or invalid
   Mermaid diagram remains.
+
+### Step 58 — 2026-12-30 — CVE-2026-41707 verified against NVD; not applicable to our stack
+
+- **What was done (plain words):** Ashish asked what remains regarding CVE-2026-41707 and
+  whether any test is needed. Queried the authoritative NVD REST API and read the record
+  (`CVE-2026-41707`, published 25 Aug 2026, analysed 24 Sep 2026, source
+  `security@vmware.com`, vendor advisory `spring.io/security/cve-2026-41707`): a
+  capture-replay bypass in Spring Security's `DPoPProofJwtDecoderFactory` jti cache
+  (size-limited cache can be flooded with dummy proofs to evict legitimate entries, then
+  replay captured valid proofs); CWE-294, CVSS 7.4 High; affects Spring Security
+  6.5.0–6.5.11, 7.0.0–7.0.6, 7.1.0; fixed in 6.5.12 / 7.0.6.1 / 7.1.0.1. Checked our
+  dependency tree: System A uses **Spring Security 6.3.4** and a manual RFC 9449
+  `DpopProofFilter` + `JtiReplayCache` — **outside the affected versions and component**.
+- **Exact files created/edited:** `docs\LITERATURE_SEARCH_LOG.md` (CVE row upgraded from
+  `[UNVERIFIED]` to `[VERIFIED — NOT APPLICABLE]`), `VERIFY.md` item #5 closed with
+  authoritative facts, `docs\LAB_MANUAL.md` (this step). No code or experiment changed.
+- **Command / test + result:** `webfetch` NVD CVE 2.0 API → full record; `mvn dependency:tree
+  -Dincludes=org.springframework.security` → 6.3.4. **No exploit/reproduction test needed**
+  or ethically warranted (our version/component is unaffected; blueprint §20 warns against
+  generalising a library CVE to the protocol). Our own proof-replay cache was already
+  checked in pilot E6 (`0/3` replays accepted with `jti` cache on, Step 13);
+  cache-eviction under capacity pressure remains documented future work.
+- **Error encountered & fix:** earlier `[VERIFY]` status due to websearch quota; resolved
+  by direct NVD API fetch. No data affected.
+- **Why it matters:** Closes VERIFY #5 with primary evidence and prevents either an
+  unsupported CVE claim or an unnecessary/unethical exploit attempt before the deadline.
 - **Exact files created/edited:** `graphs\fig1..fig5.{pdf,png}` (10 files),
   `graphs\fig6_architecture.mmd` … `graphs\fig10_study_design.mmd` (5 files),
   `scripts\generate_figures.py`, `docs\PAPER_DIAGRAMS.md`, `README.md`,
